@@ -14,7 +14,7 @@ public record InterviewRequest (
     double experience,
 
     @Min(value = 1, message = "Question count must be at least 1")
-    @Max(value = 10, message = "Question count must not exceed 10")
+    @Max(value = 50, message = "Question count must not exceed 50")
     int questionCount,
 
     @NotBlank(message = "Difficulty level is required")
