@@ -976,18 +976,11 @@ function AuthPage() {
           { username: values.username, password: values.password },
         ],
         signup: [
-          "/signup/request",
+          "/signup",
           {
             username: values.username,
-            email: values.email,
             password: values.password,
           },
-        ],
-        verify: ["/signup/verify", { email: values.email, otp: values.otp }],
-        forgot: ["/forgot/request", { email: values.email }],
-        reset: [
-          "/forgot/reset",
-          { email: values.email, otp: values.otp, password: values.password },
         ],
       }[mode];
       const response = await fetch("/api/v1/auth" + action[0], {
@@ -1006,31 +999,17 @@ function AuthPage() {
             result.message ||
             (response.status === 502
               ? "CareerPilot is temporarily unavailable. Check the Render service logs."
-              : response.status === 503
-                ? "Email delivery is unavailable. Check the email provider settings."
-                : "Request failed. Please try again."),
+              : "Request failed. Please try again."),
         );
 
       if (mode === "login") {
         location.assign("/");
       } else if (mode === "signup") {
-        setMode("verify");
-        setMessage("We sent a verification code to your email.");
-        setSuccess(true);
-      } else if (mode === "verify") {
-        setMode("login");
-        setMessage("Account verified. Sign in with your new account.");
-        setSuccess(true);
-      } else if (mode === "forgot") {
-        setMode("reset");
-        setMessage(
-          "If the account exists, a reset code was sent to your email.",
-        );
-        setSuccess(true);
-      } else {
         setMode("login");
         setValues({});
-        setMessage("Password changed. Sign in with your new password.");
+        setMessage(
+          "Account created. Sign in with your new username and password.",
+        );
         setSuccess(true);
       }
     } catch (error) {
@@ -1043,9 +1022,6 @@ function AuthPage() {
   const labels = {
     login: "Sign in",
     signup: "Create account",
-    verify: "Verify email",
-    forgot: "Reset password",
-    reset: "Choose new password",
   };
   return (
     <main className="auth-page">
@@ -1058,9 +1034,7 @@ function AuthPage() {
         <p className="auth-subtitle">
           {mode === "signup"
             ? "Create an account to get started."
-            : mode === "forgot" || mode === "reset" || mode === "verify"
-              ? "Use the verification code sent to your email."
-              : "Sign in to continue to your workspace."}
+            : "Sign in to continue to your workspace."}
         </p>
         {mode === "login" && (
           <>
@@ -1099,16 +1073,6 @@ function AuthPage() {
               />
             </label>
             <label>
-              Email
-              <input
-                name="email"
-                type="email"
-                autoComplete="email"
-                required
-                onChange={update}
-              />
-            </label>
-            <label>
               Password
               <input
                 name="password"
@@ -1121,46 +1085,6 @@ function AuthPage() {
               />
             </label>
           </>
-        )}
-        {["verify", "forgot", "reset"].includes(mode) && (
-          <label>
-            Email
-            <input
-              name="email"
-              type="email"
-              autoComplete="email"
-              defaultValue={values.email || ""}
-              required
-              onChange={update}
-            />
-          </label>
-        )}
-        {["verify", "reset"].includes(mode) && (
-          <label>
-            6-digit code
-            <input
-              name="otp"
-              inputMode="numeric"
-              pattern="[0-9]{6}"
-              maxLength="6"
-              required
-              onChange={update}
-            />
-          </label>
-        )}
-        {mode === "reset" && (
-          <label>
-            New password
-            <input
-              name="password"
-              type="password"
-              minLength="6"
-              maxLength="128"
-              autoComplete="new-password"
-              required
-              onChange={update}
-            />
-          </label>
         )}
         {message && (
           <p
@@ -1184,16 +1108,6 @@ function AuthPage() {
               }}
             >
               Create account
-            </button>
-            <button
-              type="button"
-              className="link"
-              onClick={() => {
-                setMode("forgot");
-                setMessage("");
-              }}
-            >
-              Forgot password?
             </button>
           </div>
         )}

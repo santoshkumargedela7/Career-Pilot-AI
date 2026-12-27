@@ -47,27 +47,9 @@ public class AuthController {
         return ResponseEntity.ok().body(java.util.Map.of("ok", true));
     }
 
-    @PostMapping("/signup/request")
-    @ResponseStatus(HttpStatus.ACCEPTED)
-    public void signupRequest(@Valid @RequestBody AuthDtos.SignupRequest request) {
-        authService.requestSignup(request);
-    }
-
-    @PostMapping("/signup/verify")
-    public ResponseEntity<?> signupVerify(@Valid @RequestBody AuthDtos.VerifyOtpRequest request) {
-        authService.verifySignup(request);
-        return ResponseEntity.ok().body(java.util.Map.of("ok", true));
-    }
-
-    @PostMapping("/forgot/request")
-    @ResponseStatus(HttpStatus.ACCEPTED)
-    public void forgotRequest(@Valid @RequestBody AuthDtos.OtpRequest request) {
-        authService.requestPasswordReset(request);
-    }
-
-    @PostMapping("/forgot/reset")
-    public ResponseEntity<?> resetPassword(@Valid @RequestBody AuthDtos.ResetPasswordRequest request) {
-        authService.resetPassword(request);
-        return ResponseEntity.ok().body(java.util.Map.of("ok", true));
+    @PostMapping("/signup")
+    @ResponseStatus(HttpStatus.CREATED)
+    public void signup(@Valid @RequestBody AuthDtos.SignupRequest request) {
+        authService.signup(request);
     }
 }
