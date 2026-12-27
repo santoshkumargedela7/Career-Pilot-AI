@@ -13,11 +13,15 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.web.client.RestClient;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.time.Instant;
+import java.util.List;
+import java.util.Map;
 
 @Service
 public class AuthService {
@@ -25,17 +29,29 @@ public class AuthService {
     private final PasswordOtpRepository otps;
     private final PasswordEncoder passwordEncoder;
     private final JavaMailSender mailSender;
+    private final RestClient restClient = RestClient.builder()
+            .baseUrl("https://api.resend.com")
+            .build();
     private final SecureRandom random = new SecureRandom();
     private final int expiryMinutes;
+    private final String mailProvider;
+    private final String resendApiKey;
+    private final String resendFrom;
 
     public AuthService(AccountRepository accounts, PasswordOtpRepository otps,
                        PasswordEncoder passwordEncoder, JavaMailSender mailSender,
-                       @Value("${careerpilot.auth.otp-expiry-minutes:10}") int expiryMinutes) {
+                       @Value("${careerpilot.auth.otp-expiry-minutes:10}") int expiryMinutes,
+                       @Value("${careerpilot.mail.provider:smtp}") String mailProvider,
+                       @Value("${RESEND_API_KEY:}") String resendApiKey,
+                       @Value("${RESEND_FROM:}") String resendFrom) {
         this.accounts = accounts;
         this.otps = otps;
         this.passwordEncoder = passwordEncoder;
         this.mailSender = mailSender;
         this.expiryMinutes = expiryMinutes;
+        this.mailProvider = mailProvider;
+        this.resendApiKey = resendApiKey;
+        this.resendFrom = resendFrom;
     }
 
     @Transactional
@@ -99,12 +115,30 @@ public class AuthService {
         entity.setAttempts(0);
         otps.save(entity);
 
-        SimpleMailMessage message = new SimpleMailMessage();
-        message.setTo(email);
-        message.setSubject("CareerPilot verification code");
-        message.setText("Your CareerPilot verification code is " + otp
-                + ". It expires in " + expiryMinutes + " minutes.");
-        mailSender.send(message);
+        String subject = "CareerPilot verification code";
+        String text = "Your CareerPilot verification code is " + otp
+                + ". It expires in " + expiryMinutes + " minutes.";
+        if ("resend".equalsIgnoreCase(mailProvider)) {
+            if (resendApiKey.isBlank() || resendFrom.isBlank()) {
+                throw new IllegalStateException("RESEND_API_KEY and RESEND_FROM are required for Resend email delivery");
+            }
+            restClient.post()
+                    .uri("/emails")
+                    .header("Authorization", "Bearer " + resendApiKey)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(Map.of("from", resendFrom, "to", List.of(email),
+                            "subject", subject, "text", text))
+                    .retrieve()
+                    .toBodilessEntity();
+        } else if ("smtp".equalsIgnoreCase(mailProvider)) {
+            SimpleMailMessage message = new SimpleMailMessage();
+            message.setTo(email);
+            message.setSubject(subject);
+            message.setText(text);
+            mailSender.send(message);
+        } else {
+            throw new IllegalStateException("Unsupported OTP_MAIL_PROVIDER: " + mailProvider);
+        }
     }
 
     private void verifyOtp(String email, String purpose, String otp) {
