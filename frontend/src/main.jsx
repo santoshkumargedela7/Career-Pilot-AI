@@ -1333,6 +1333,28 @@ function App() {
     </>
   );
 }
-createRoot(document.getElementById("root")).render(
-  location.hash === "#login" ? <AuthPage /> : <App />,
-);
+function SessionGate() {
+  const [authenticated, setAuthenticated] = useState(null);
+  useEffect(() => {
+    if (location.hash === "#login") {
+      setAuthenticated(false);
+      return;
+    }
+    fetch("/api/v1/session/status")
+      .then((response) => {
+        if (!response.ok) throw new Error("Unable to check sign-in status");
+        return response.json();
+      })
+      .then((session) => setAuthenticated(session.authenticated))
+      .catch(() => setAuthenticated(true));
+  }, []);
+
+  if (authenticated === null)
+    return (
+      <main className="auth-page">
+        <p role="status">Checking your session…</p>
+      </main>
+    );
+  return authenticated ? <App /> : <AuthPage />;
+}
+createRoot(document.getElementById("root")).render(<SessionGate />);

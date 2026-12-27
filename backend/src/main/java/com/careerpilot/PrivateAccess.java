@@ -46,7 +46,9 @@ public class PrivateAccess {
     SecurityFilterChain access(HttpSecurity http) throws Exception {
         return http.authorizeHttpRequests(auth -> auth
                         .requestMatchers("/", "/index.html", "/login", "/assets/**", "/icon.svg",
-                                "/favicon.ico", "/api/v1/auth/**", "/api/v1/session/csrf").permitAll()
+                                "/icon-192.png", "/icon-512.png", "/flight.svg",
+                                "/manifest.webmanifest", "/favicon.ico", "/api/v1/auth/**",
+                                "/api/v1/session/csrf", "/api/v1/session/status").permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(exceptions -> exceptions.authenticationEntryPoint(
                         (request, response, exception) -> response.sendError(401)))
