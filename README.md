@@ -12,7 +12,10 @@ Keep this folder separate from the two local projects. The Docker build compiles
 | DB_USER | Neon role name |
 | DB_PASSWORD | Neon password |
 | GEMINI_API_KEY | Your own key from an unbilled Gemini project |
-| PILOT_PASSWORD | A unique random password of at least 20 characters from a password manager |
+| SMTP_HOST | SMTP server hostname, for example `smtp.gmail.com` |
+| SMTP_PORT | SMTP port, normally `587` |
+| SMTP_USERNAME | SMTP account username or email |
+| SMTP_PASSWORD | SMTP account/app password |
 
 4. Deploy and open the assigned HTTPS URL. Use pilot as username. After an idle period the free service may take time to start and require a fresh login. Never expose the Vite dev server publicly.
 5. Verify in a private window that /api/v1/interviews/history requires login. Generate a sample interview on your laptop, then log in on your phone over mobile data and find it in My interviews. Sign out and check access again.

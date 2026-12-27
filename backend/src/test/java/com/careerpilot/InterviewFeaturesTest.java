@@ -2,6 +2,7 @@ package com.careerpilot;
 
 import com.careerpilot.config.CareerPilotProperties;
 import com.careerpilot.config.Prompts;
+import com.careerpilot.dto.InterviewRequest;
 import com.careerpilot.repository.InterviewRepository;
 import com.careerpilot.service.InterviewService;
 import com.careerpilot.tools.InterviewTools;
@@ -41,6 +42,15 @@ class InterviewFeaturesTest {
     @Test void checkPrompts() {
         for (String name : new String[]{"agent","interview-json","interview-text","rag"})
             assertFalse(Prompts.read(name).isBlank());
+    }
+
+    @Test void interviewCountDefaultsToTenWhenMissing() {
+        var request = new InterviewRequest("Java", 4.6, null, "INTERMEDIATE");
+        assertEquals(10, request.questionCount());
+    }
+
+    @Test void accountSecurityConfigurationCanBeCreated() {
+        assertDoesNotThrow(() -> new com.careerpilot.PrivateAccess(mock(com.careerpilot.repository.AccountRepository.class)));
     }
 
     @Test void rejectNonAdvancingChunks() {

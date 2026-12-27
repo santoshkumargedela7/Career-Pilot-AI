@@ -2,23 +2,54 @@ package com.careerpilot;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
+import org.springframework.security.core.userdetails.User;
+import com.careerpilot.repository.AccountRepository;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 
 @Configuration
 public class PrivateAccess {
-    public PrivateAccess(@org.springframework.beans.factory.annotation.Value("${PILOT_PASSWORD}") String password) {
-        if (password.isBlank() || password.length() < 20) {
-            throw new IllegalArgumentException("Set PILOT_PASSWORD to a strong password of 20 or more characters");
-        }
+    private final AccountRepository accounts;
+
+    public PrivateAccess(AccountRepository accounts) {
+        this.accounts = accounts;
+    }
+
+    @Bean
+    PasswordEncoder passwordEncoder() {
+        return new BCryptPasswordEncoder();
+    }
+
+    @Bean
+    UserDetailsService userDetailsService(PasswordEncoder passwordEncoder) {
+        return username -> accounts.findByUsernameIgnoreCase(username)
+                .filter(account -> account.isEnabled())
+                .map(account -> User.withUsername(account.getUsername())
+                        .password(account.getPasswordHash())
+                        .roles("USER")
+                        .build())
+                .orElseThrow(() -> new UsernameNotFoundException("Account not found"));
+    }
+
+    @Bean
+    AuthenticationManager authenticationManager(AuthenticationConfiguration configuration) throws Exception {
+        return configuration.getAuthenticationManager();
     }
 
     @Bean
     SecurityFilterChain access(HttpSecurity http) throws Exception {
-        return http.authorizeHttpRequests(auth -> auth.anyRequest().authenticated())
-                .formLogin(Customizer.withDefaults())
-                .logout(logout -> logout.logoutSuccessUrl("/login?logout"))
+        return http.authorizeHttpRequests(auth -> auth
+                        .requestMatchers("/", "/index.html", "/login", "/assets/**", "/icon.svg",
+                                "/favicon.ico", "/api/v1/auth/**", "/api/v1/session/csrf").permitAll()
+                        .anyRequest().authenticated())
+                .exceptionHandling(exceptions -> exceptions.authenticationEntryPoint(
+                        (request, response, exception) -> response.sendError(401)))
                 .build();
     }
 }

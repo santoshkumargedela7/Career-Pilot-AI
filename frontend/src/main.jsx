@@ -946,6 +946,269 @@ function Lab() {
     </div>
   );
 }
+function AuthPage() {
+  const [mode, setMode] = useState("login");
+  const [values, setValues] = useState({});
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [success, setSuccess] = useState(false);
+
+  function update(event) {
+    setValues((current) => ({
+      ...current,
+      [event.target.name]: event.target.value,
+    }));
+  }
+
+  async function submit(event) {
+    event.preventDefault();
+    setBusy(true);
+    setMessage("");
+    setSuccess(false);
+    try {
+      const csrfResponse = await fetch("/api/v1/session/csrf");
+      if (!csrfResponse.ok)
+        throw new Error("Unable to start a secure session.");
+      const csrf = await csrfResponse.json();
+      const action = {
+        login: [
+          "/login",
+          { username: values.username, password: values.password },
+        ],
+        signup: [
+          "/signup/request",
+          {
+            username: values.username,
+            email: values.email,
+            password: values.password,
+          },
+        ],
+        verify: ["/signup/verify", { email: values.email, otp: values.otp }],
+        forgot: ["/forgot/request", { email: values.email }],
+        reset: [
+          "/forgot/reset",
+          { email: values.email, otp: values.otp, password: values.password },
+        ],
+      }[mode];
+      const response = await fetch("/api/v1/auth" + action[0], {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+          [csrf.headerName]: csrf.token,
+        },
+        body: JSON.stringify(action[1]),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok)
+        throw new Error(
+          result.detail ||
+            result.message ||
+            "Request failed. Please try again.",
+        );
+
+      if (mode === "login") {
+        location.assign("/");
+      } else if (mode === "signup") {
+        setMode("verify");
+        setMessage("We sent a verification code to your email.");
+        setSuccess(true);
+      } else if (mode === "verify") {
+        setMode("login");
+        setMessage("Account verified. Sign in with your new account.");
+        setSuccess(true);
+      } else if (mode === "forgot") {
+        setMode("reset");
+        setMessage(
+          "If the account exists, a reset code was sent to your email.",
+        );
+        setSuccess(true);
+      } else {
+        setMode("login");
+        setValues({});
+        setMessage("Password changed. Sign in with your new password.");
+        setSuccess(true);
+      }
+    } catch (error) {
+      setMessage(error.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const labels = {
+    login: "Sign in",
+    signup: "Create account",
+    verify: "Verify email",
+    forgot: "Reset password",
+    reset: "Choose new password",
+  };
+  return (
+    <main className="auth-page">
+      <form className="auth-card" onSubmit={submit}>
+        <a className="brand" href="/">
+          <img src="/icon.svg" alt="" />
+          Career<span>Pilot</span>
+        </a>
+        <h1>{labels[mode]}</h1>
+        <p className="auth-subtitle">
+          {mode === "signup"
+            ? "Create an account to get started."
+            : mode === "forgot" || mode === "reset" || mode === "verify"
+              ? "Use the verification code sent to your email."
+              : "Sign in to continue to your workspace."}
+        </p>
+        {mode === "login" && (
+          <>
+            <label>
+              Username
+              <input
+                name="username"
+                autoComplete="username"
+                required
+                onChange={update}
+              />
+            </label>
+            <label>
+              Password
+              <input
+                name="password"
+                type="password"
+                autoComplete="current-password"
+                required
+                onChange={update}
+              />
+            </label>
+          </>
+        )}
+        {mode === "signup" && (
+          <>
+            <label>
+              Username
+              <input
+                name="username"
+                minLength="3"
+                maxLength="50"
+                autoComplete="username"
+                required
+                onChange={update}
+              />
+            </label>
+            <label>
+              Email
+              <input
+                name="email"
+                type="email"
+                autoComplete="email"
+                required
+                onChange={update}
+              />
+            </label>
+            <label>
+              Password
+              <input
+                name="password"
+                type="password"
+                minLength="6"
+                maxLength="128"
+                autoComplete="new-password"
+                required
+                onChange={update}
+              />
+            </label>
+          </>
+        )}
+        {["verify", "forgot", "reset"].includes(mode) && (
+          <label>
+            Email
+            <input
+              name="email"
+              type="email"
+              autoComplete="email"
+              defaultValue={values.email || ""}
+              required
+              onChange={update}
+            />
+          </label>
+        )}
+        {["verify", "reset"].includes(mode) && (
+          <label>
+            6-digit code
+            <input
+              name="otp"
+              inputMode="numeric"
+              pattern="[0-9]{6}"
+              maxLength="6"
+              required
+              onChange={update}
+            />
+          </label>
+        )}
+        {mode === "reset" && (
+          <label>
+            New password
+            <input
+              name="password"
+              type="password"
+              minLength="6"
+              maxLength="128"
+              autoComplete="new-password"
+              required
+              onChange={update}
+            />
+          </label>
+        )}
+        {message && (
+          <p
+            className={success ? "auth-message success" : "auth-message"}
+            role="status"
+          >
+            {message}
+          </p>
+        )}
+        <button className="primary auth-submit" disabled={busy}>
+          {busy ? "Please wait…" : labels[mode]}
+        </button>
+        {mode === "login" && (
+          <div className="auth-links">
+            <button
+              type="button"
+              className="link"
+              onClick={() => {
+                setMode("signup");
+                setMessage("");
+              }}
+            >
+              Create account
+            </button>
+            <button
+              type="button"
+              className="link"
+              onClick={() => {
+                setMode("forgot");
+                setMessage("");
+              }}
+            >
+              Forgot password?
+            </button>
+          </div>
+        )}
+        {mode !== "login" && (
+          <button
+            type="button"
+            className="link auth-back"
+            onClick={() => {
+              setMode("login");
+              setMessage("");
+            }}
+          >
+            Back to sign in
+          </button>
+        )}
+      </form>
+    </main>
+  );
+}
 function App() {
   const [route, setRoute] = useState(location.hash.slice(1) || "home"),
     [version, refresh] = useState(0),
@@ -970,6 +1233,14 @@ function App() {
   }, []);
   const marks = { saved, setSaved, done, setDone };
   const offline = !!stats.error;
+  async function signOut() {
+    try {
+      await api("/auth/logout", {});
+      location.assign("/#login");
+    } catch (error) {
+      alert(error.message);
+    }
+  }
   return (
     <>
       <aside>
@@ -1013,7 +1284,9 @@ function App() {
             {offline ? "Offline" : stats.value ? "Connected" : "Connecting"}
             <RefreshCw size={13} />
           </button>
-          <a className="link" href="/logout">Sign out</a>
+          <button className="link" onClick={signOut}>
+            Sign out
+          </button>
         </header>
         <div className="wrap">
           {offline && (
@@ -1060,4 +1333,6 @@ function App() {
     </>
   );
 }
-createRoot(document.getElementById("root")).render(<App />);
+createRoot(document.getElementById("root")).render(
+  location.hash === "#login" ? <AuthPage /> : <App />,
+);

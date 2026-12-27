@@ -26,8 +26,11 @@ export async function api(
         : "Backend unavailable. Start Spring Boot and check your connection.",
     );
   }
-  if (res.status === 401 || res.redirected && new URL(res.url).pathname === "/login") {
-    location.assign("/login");
+  if (
+    res.status === 401 ||
+    (res.redirected && new URL(res.url).pathname === "/login")
+  ) {
+    location.assign("/#login");
     throw new Error("Sign in again");
   }
   if (res.status === 204) return true;
