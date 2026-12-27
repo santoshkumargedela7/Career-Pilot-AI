@@ -14,7 +14,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.mail.MailException;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClient;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -25,6 +29,7 @@ import java.util.Map;
 
 @Service
 public class AuthService {
+    private static final Logger log = LoggerFactory.getLogger(AuthService.class);
     private final AccountRepository accounts;
     private final PasswordOtpRepository otps;
     private final PasswordEncoder passwordEncoder;
@@ -120,24 +125,38 @@ public class AuthService {
                 + ". It expires in " + expiryMinutes + " minutes.";
         if ("resend".equalsIgnoreCase(mailProvider)) {
             if (resendApiKey.isBlank() || resendFrom.isBlank()) {
-                throw new IllegalStateException("RESEND_API_KEY and RESEND_FROM are required for Resend email delivery");
+                throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                        "OTP email is not configured. Set RESEND_API_KEY and RESEND_FROM.");
             }
-            restClient.post()
-                    .uri("/emails")
-                    .header("Authorization", "Bearer " + resendApiKey)
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .body(Map.of("from", resendFrom, "to", List.of(email),
-                            "subject", subject, "text", text))
-                    .retrieve()
-                    .toBodilessEntity();
+            try {
+                restClient.post()
+                        .uri("/emails")
+                        .header("Authorization", "Bearer " + resendApiKey)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .body(Map.of("from", resendFrom, "to", List.of(email),
+                                "subject", subject, "text", text))
+                        .retrieve()
+                        .toBodilessEntity();
+            } catch (RestClientException ex) {
+                log.warn("OTP delivery through Resend failed: {}", ex.getMessage());
+                throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                        "OTP email could not be sent. Check the Resend API key and verified sender.", ex);
+            }
         } else if ("smtp".equalsIgnoreCase(mailProvider)) {
             SimpleMailMessage message = new SimpleMailMessage();
             message.setTo(email);
             message.setSubject(subject);
             message.setText(text);
-            mailSender.send(message);
+            try {
+                mailSender.send(message);
+            } catch (MailException ex) {
+                log.warn("OTP delivery through SMTP failed: {}", ex.getMessage());
+                throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                        "OTP email could not be sent. Check the SMTP settings and network access.", ex);
+            }
         } else {
-            throw new IllegalStateException("Unsupported OTP_MAIL_PROVIDER: " + mailProvider);
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "Unsupported OTP_MAIL_PROVIDER: " + mailProvider);
         }
     }
 

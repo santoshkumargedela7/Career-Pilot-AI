@@ -1004,7 +1004,11 @@ function AuthPage() {
         throw new Error(
           result.detail ||
             result.message ||
-            "Request failed. Please try again.",
+            (response.status === 502
+              ? "CareerPilot is temporarily unavailable. Check the Render service logs."
+              : response.status === 503
+                ? "Email delivery is unavailable. Check the email provider settings."
+                : "Request failed. Please try again."),
         );
 
       if (mode === "login") {
