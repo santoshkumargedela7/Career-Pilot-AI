@@ -3,6 +3,7 @@ package com.careerpilot.dto;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 
 public record InterviewRequest (
@@ -13,11 +14,17 @@ public record InterviewRequest (
     @Positive(message = "Experience must be a positive number")
     double experience,
 
+    @NotNull(message = "Question count is required")
     @Min(value = 1, message = "Question count must be at least 1")
     @Max(value = 50, message = "Question count must not exceed 50")
-    int questionCount,
+    Integer questionCount,
 
     @NotBlank(message = "Difficulty level is required")
     String difficulty
 ) {
+    public InterviewRequest {
+        if (questionCount == null) {
+            questionCount = 10;
+        }
+    }
 }

@@ -236,8 +236,8 @@ function Generator({ topic, cancel, opened }) {
               name="count"
               type="number"
               min="1"
-              max="10"
-              defaultValue="3"
+              max="50"
+              defaultValue="10"
               required
             />
           </label>

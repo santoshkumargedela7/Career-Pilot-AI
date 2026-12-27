@@ -16,6 +16,7 @@ import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
@@ -41,7 +42,12 @@ public class InterviewController {
     @Operation(summary = "Generate interview questions in text format")
     public String generateQuestion(
             @RequestParam("topic") String topic,
-            @RequestParam(value = "count", defaultValue = "5") int count) {
+            @RequestParam(value = "count", defaultValue = "10") int count) {
+
+        if (count < 1 || count > 50) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Question count must be between 1 and 50");
+        }
 
         return interviewAgent.generateQuestion(topic, count);
     }
