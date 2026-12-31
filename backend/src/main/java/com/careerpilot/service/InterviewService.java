@@ -20,19 +20,26 @@ import java.util.List;
 @Service
 @RequiredArgsConstructor
 public class InterviewService {
+    private final CurrentUserService user;
 
     private final InterviewAgent interviewAgent;
 
     private final InterviewRepository interviewRepository;
 
     // Generate and save interview
-    public InterviewHistoryResponse generateInterview(InterviewRequest request) {
+    public InterviewHistoryResponse generateInterview(InterviewRequest request, java.util.UUID requestId) {
+        Long owner=user.id();
+        if(requestId!=null){
+            var prior=interviewRepository.findByAccountIdAndRequestId(owner,requestId);
+            if(prior.isPresent()) return mapToResponse(prior.get());
+        }
 
         // Step 1: Call Gemini through InterviewAgent
         InterviewResponse aiResponse = interviewAgent.generateInterview(request);
 
         // Step 2: Validate AI response
-        if (aiResponse == null || aiResponse.questions() == null || aiResponse.questions().size() != request.questionCount()) {
+        if (aiResponse == null || aiResponse.questions() == null || aiResponse.questions().size() != request.questionCount() ||
+                aiResponse.questions().stream().anyMatch(q -> q==null || q.question()==null || q.question().isBlank() || q.answer()==null || q.answer().isBlank())) {
 
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "AI returned an incomplete interview");
         }
@@ -40,6 +47,8 @@ public class InterviewService {
         // Step 3: Create entity
         InterviewEntity entity = new InterviewEntity();
 
+        entity.setAccountId(owner);
+        entity.setRequestId(requestId);
         entity.setTopic(request.topic());
         entity.setExperience(request.experience());
         entity.setDifficulty(request.difficulty());
@@ -54,15 +63,16 @@ public class InterviewService {
     }
 
     // Retrieve all previous interviews
-    public List<InterviewHistoryResponse> getAllInterviews() {
+    public List<InterviewSummaryResponse> getAllInterviews(int page) {
 
-        return interviewRepository.findAllByOrderByCreatedAtDesc().stream().map(this::mapToResponse).toList();
+        if (page < 0 || page > 100000) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        return interviewRepository.findInterviewSummaries(user.id(), PageRequest.of(page,20));
     }
 
     // Retrieve interview by ID
     public InterviewHistoryResponse getInterviewById(Long id) {
 
-        InterviewEntity entity = interviewRepository.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Interview not found with ID: " + id));
+        InterviewEntity entity = interviewRepository.findByAccountIdAndId(user.id(), id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Interview not found with ID: " + id));
 
         return mapToResponse(entity);
     }
@@ -70,7 +80,7 @@ public class InterviewService {
     // Retrieve interviews by topic
     public List<InterviewHistoryResponse> getByTopic(String topic) {
 
-        return interviewRepository.findByTopicIgnoreCaseOrderByCreatedAtDesc(topic).stream().map(this::mapToResponse).toList();
+        return interviewRepository.findTop20ByAccountIdAndTopicIgnoreCaseOrderByCreatedAtDesc(user.id(), topic).stream().map(this::mapToResponse).toList();
     }
 
     // Convert Entity into DTO
@@ -83,19 +93,19 @@ public class InterviewService {
     public List<InterviewSummaryResponse> getRecentInterviews(int limit) {
         if (limit < 1 || limit > 20)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Limit must be 1 to 20");
-        return interviewRepository.findInterviewSummaries(PageRequest.of(0, limit));
+        return interviewRepository.findInterviewSummaries(user.id(), PageRequest.of(0, limit));
     }
 
     @Transactional(readOnly = true)
     public List<InterviewSummaryResponse> searchInterviewHistory(String topic) {
         if (topic == null || topic.isBlank() || topic.length() > 255)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Provide a topic up to 255 characters");
-        return interviewRepository.findSummariesByTopic(topic.strip(), PageRequest.of(0, 10));
+        return interviewRepository.findSummariesByTopic(user.id(), topic.strip(), PageRequest.of(0, 10));
     }
 
     @Transactional(readOnly = true)
     public InterviewStatisticsResponse getStatistics() {
-        return new InterviewStatisticsResponse(interviewRepository.count(),
-                interviewRepository.getTotalQuestionCount());
+        return new InterviewStatisticsResponse(interviewRepository.countByAccountId(user.id()),
+                interviewRepository.getTotalQuestionCount(user.id()));
     }
 }

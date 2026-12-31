@@ -22,6 +22,9 @@ public class DocumentEmbedding {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(name="account_id", updatable=false)
+    private Long accountId;
+
     // Unique identifier for the complete document
     @Column(name = "document_id")
     private UUID documentId;

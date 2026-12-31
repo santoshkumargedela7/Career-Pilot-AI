@@ -22,8 +22,8 @@ public class CareerPilotAgent {
     }
 
     public AgentResponse chat(AgentRequest request) {
-        String answer = client.prompt().system(instructions)
-                .user(request.message()).tools(tools).call().content();
+        String answer = com.careerpilot.service.AiCalls.run(() -> client.prompt().system(instructions)
+                .user(request.message()).tools(tools).call().content());
         if (answer == null || answer.isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Empty agent response");
         }

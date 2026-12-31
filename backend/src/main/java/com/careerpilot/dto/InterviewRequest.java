@@ -9,10 +9,10 @@ import jakarta.validation.constraints.Positive;
 public record InterviewRequest (
 
     @NotBlank(message = "Topic is required")
-    String topic,
+    @jakarta.validation.constraints.Size(max=150) String topic,
 
     @Positive(message = "Experience must be a positive number")
-    double experience,
+    @Max(80) double experience,
 
     @NotNull(message = "Question count is required")
     @Min(value = 1, message = "Question count must be at least 1")

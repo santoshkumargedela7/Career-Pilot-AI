@@ -41,6 +41,7 @@ public class DocumentTools implements CareerPilotTool {
             """)
     public List<DocumentSummaryResponse> getUploadedDocuments() {
 
+        com.careerpilot.service.AiCalls.countTool();
         log.info("TOOL CALLED: getUploadedDocuments");
 
         return documentManagementService.getAllDocuments();
@@ -63,6 +64,7 @@ public class DocumentTools implements CareerPilotTool {
 
             @ToolParam(description = "The UUID of the uploaded document") String documentId) {
 
+        com.careerpilot.service.AiCalls.countTool();
         log.info("TOOL CALLED: getDocumentDetails");
 
         if (documentId == null || documentId.isBlank()) {

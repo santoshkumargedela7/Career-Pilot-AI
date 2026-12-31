@@ -21,16 +21,18 @@ import java.util.List;
 
 @Service
 public class VectorService {
+    private final CurrentUserService user;
     private final CareerPilotProperties settings;
 
     private final EmbeddingModel embeddingModel;
 
     private final DocumentEmbeddingRepository repository;
 
-    public VectorService(EmbeddingModel embeddingModel, DocumentEmbeddingRepository repository, CareerPilotProperties settings) {
+    public VectorService(CurrentUserService user, EmbeddingModel embeddingModel, DocumentEmbeddingRepository repository, CareerPilotProperties settings) {
         this.settings = settings;
 
         this.embeddingModel = embeddingModel;
+        this.user = user;
         this.repository = repository;
     }
 
@@ -41,7 +43,7 @@ public class VectorService {
         String content = request.content().trim();
 
         // Step 2: Check duplicate content
-        if (repository.existsByContent(content)) {
+        if (repository.existsByAccountIdAndContent(user.id(), content)) {
 
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Document already exists");
         }
@@ -57,6 +59,7 @@ public class VectorService {
 
         // Step 5: Create entity
         DocumentEmbedding document = new DocumentEmbedding();
+        document.setAccountId(user.id());
 
         document.setContent(content);
         document.setEmbedding(vector);
@@ -73,13 +76,13 @@ public class VectorService {
     // Retrieve all stored documents
     public List<VectorStoreResponse> getAllDocuments() {
 
-        return repository.findAll().stream().map(document -> mapToResponse(document, "Document retrieved successfully")).toList();
+        return repository.findByAccountIdOrderByIdDesc(user.id(), org.springframework.data.domain.PageRequest.of(0,500)).stream().map(document -> mapToResponse(document, "Document retrieved successfully")).toList();
     }
 
     // Retrieve document by ID
     public VectorStoreResponse getDocumentById(Long id) {
 
-        DocumentEmbedding document = repository.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Document not found with ID: " + id));
+        DocumentEmbedding document = repository.findByAccountIdAndId(user.id(), id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Document not found with ID: " + id));
 
         return mapToResponse(document, "Document retrieved successfully");
     }
@@ -99,14 +102,15 @@ public class VectorService {
         // Step 1: Get similarity threshold
         double threshold = request.similarityThreshold() != null ? request.similarityThreshold() : settings.similarityThreshold();
 
-        // Step 2: Declare document collection
+        Long owner=user.id();
+        var batch=org.springframework.data.domain.PageRequest.of(0,128);
         List<DocumentEmbedding> documents;
 
         // Step 3: Check whether document ID is provided
         if (request.documentId() != null) {
 
             // Retrieve only selected document chunks
-            documents = repository.findByDocumentIdOrderByChunkIndexAsc(request.documentId());
+            documents = repository.findByAccountIdAndDocumentIdOrderByChunkIndexAsc(owner, request.documentId());
 
             // Validate document availability
             if (documents.isEmpty()) {
@@ -117,7 +121,7 @@ public class VectorService {
         } else {
 
             // Retrieve complete knowledge base
-            documents = repository.findAll();
+            documents = repository.findByAccountIdOrderByIdDesc(owner, batch);
         }
 
         // Step 4: Handle empty knowledge base
@@ -126,7 +130,7 @@ public class VectorService {
         }
 
         // Step 5: Generate embedding for user question
-        float[] queryVector = embeddingModel.embed(request.query());
+        float[] queryVector = AiCalls.run(() -> embeddingModel.embed(request.query()));
 
         // Step 6: Validate query embedding
         if (queryVector == null || queryVector.length != settings.dimensions()) {
@@ -134,25 +138,21 @@ public class VectorService {
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Invalid query embedding dimensions");
         }
 
-        // Step 7: Calculate similarity
-        return documents.stream()
-
-                .map(document -> {
-
-                    double score = VectorUtils.cosineSimilarity(queryVector, document.getEmbedding());
-
-                    return new VectorSearchResponse(document.getId(), document.getDocumentId(), document.getFileName(), document.getChunkIndex(), document.getContent(), document.getSource(), document.getCategory(), score);
-                })
-
-                // Step 8: Filter irrelevant documents
-                .filter(result -> result.similarityScore() >= threshold)
-
-                // Step 9: Sort highest score first
-                .sorted(Comparator.comparingDouble(VectorSearchResponse::similarityScore).reversed())
-
-                // Step 10: Retrieve top K results
-                .limit(request.topK())
-
-                .toList();
+        // Keep only the best passages while scanning one account in bounded pages.
+        var rank=Comparator.comparingDouble(VectorSearchResponse::similarityScore)
+                .thenComparing(VectorSearchResponse::id);
+        var best=new java.util.PriorityQueue<VectorSearchResponse>(rank);
+        while (!documents.isEmpty()) {
+            for (var d:documents) {
+                double score=VectorUtils.cosineSimilarity(queryVector,d.getEmbedding());
+                if (!Double.isFinite(score) || score<threshold) continue;
+                best.add(new VectorSearchResponse(d.getId(),d.getDocumentId(),d.getFileName(),
+                        d.getChunkIndex(),d.getContent(),d.getSource(),d.getCategory(),score));
+                if (best.size()>request.topK()) best.poll();
+            }
+            if(request.documentId()!=null || documents.size()<batch.getPageSize()) break;
+            documents=repository.findByAccountIdAndIdLessThanOrderByIdDesc(owner,documents.getLast().getId(),batch);
+        }
+        return best.stream().sorted(rank.reversed()).toList();
     }
 }

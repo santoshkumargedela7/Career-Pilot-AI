@@ -44,7 +44,7 @@ public class InterviewController {
             @RequestParam("topic") String topic,
             @RequestParam(value = "count", defaultValue = "10") int count) {
 
-        if (count < 1 || count > 50) {
+        if (topic.isBlank() || topic.length()>150 || count < 1 || count > 50) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Question count must be between 1 and 50");
         }
@@ -67,21 +67,22 @@ public class InterviewController {
     @PostMapping("/generate")
     @Operation(summary = "Generate and save interview questions")
     public ResponseEntity<InterviewHistoryResponse> generateInterview(
+            @RequestHeader(name="Idempotency-Key",required=false) java.util.UUID requestId,
             @Valid @RequestBody InterviewRequest request) {
 
         return ResponseEntity
                 .status(HttpStatus.CREATED)
-                .body(interviewService.generateInterview(request));
+                .body(interviewService.generateInterview(request, requestId));
     }
 
     // 4. Retrieve all interview history
     @GetMapping("/history")
     @Operation(summary = "Get interview history")
-    public ResponseEntity<List<InterviewHistoryResponse>>
-    getAllInterviews() {
+    public ResponseEntity<List<InterviewSummaryResponse>>
+    getAllInterviews(@RequestParam(name="page", defaultValue="0") int page) {
 
         return ResponseEntity.ok(
-                interviewService.getAllInterviews()
+                interviewService.getAllInterviews(page)
         );
     }
 

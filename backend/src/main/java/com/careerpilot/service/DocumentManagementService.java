@@ -15,11 +15,13 @@ import java.util.UUID;
 
 @Service
 public class DocumentManagementService {
+    private final CurrentUserService user;
 
     private final DocumentEmbeddingRepository repository;
 
-    public DocumentManagementService(DocumentEmbeddingRepository repository) {
+    public DocumentManagementService(CurrentUserService user, DocumentEmbeddingRepository repository) {
 
+        this.user = user;
         this.repository = repository;
     }
 
@@ -27,14 +29,20 @@ public class DocumentManagementService {
     @Transactional(readOnly = true)
     public List<DocumentSummaryResponse> getAllDocuments() {
 
-        return repository.findAllDocumentSummaries();
+        return getPage(0);
+    }
+
+    @Transactional(readOnly=true)
+    public List<DocumentSummaryResponse> getPage(int page) {
+        if(page<0 || page>100000) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        return repository.findAllDocumentSummaries(user.id(), org.springframework.data.domain.PageRequest.of(page,20));
     }
 
     // Retrieve one document using document ID
     @Transactional(readOnly = true)
     public DocumentSummaryResponse getDocumentById(UUID documentId) {
 
-        return repository.findDocumentSummaryById(documentId)
+        return repository.findDocumentSummaryById(user.id(), documentId)
 
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Document not found with ID: " + documentId));
     }
@@ -43,7 +51,7 @@ public class DocumentManagementService {
     @Transactional(readOnly = true)
     public List<StoredChunkResponse> getDocumentChunks(UUID documentId) {
 
-        List<DocumentEmbedding> documents = repository.findByDocumentIdOrderByChunkIndexAsc(documentId);
+        List<DocumentEmbedding> documents = repository.findByAccountIdAndDocumentIdOrderByChunkIndexAsc(user.id(), documentId);
 
         if (documents.isEmpty()) {
 
@@ -79,7 +87,7 @@ public class DocumentManagementService {
     @Transactional
     public DocumentDeleteResponse deleteDocument(UUID documentId) {
 
-        int deletedChunks = repository.deleteDocumentChunks(documentId);
+        int deletedChunks = repository.deleteDocumentChunks(user.id(), documentId);
 
         if (deletedChunks == 0) {
 

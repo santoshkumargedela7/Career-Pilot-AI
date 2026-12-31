@@ -3,9 +3,12 @@ services:
     name: careerpilot-study
     runtime: docker
     plan: free
+    autoDeployTrigger: checksPass
     region: singapore
     dockerfilePath: ./Dockerfile
     envVars:
+      - key: ALLOW_SIGNUP
+        value: "false"
       - key: DB_URL
         sync: false
       - key: DB_USER
@@ -14,3 +17,6 @@ services:
         sync: false
       - key: GEMINI_API_KEY
         sync: false
+      - key: SECURE_COOKIE
+        value: "true"
+    healthCheckPath: /actuator/health

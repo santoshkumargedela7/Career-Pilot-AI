@@ -723,7 +723,7 @@ details {
     border-top: 1px solid var(--line);
     margin: 0;
     display: grid;
-    grid-template-columns: repeat(6, 1fr);
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     padding: 6px 4px calc(env(safe-area-inset-bottom) + 6px);
     gap: 1px;
   }
@@ -856,5 +856,52 @@ details {
   select,
   textarea {
     font-size: 16px;
+  }
+}
+.markdown,
+article,
+.sessions,
+.session,
+.card,
+.stack {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+pre,
+.markdown table {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.markdown table {
+  display: block;
+}
+@media (max-width: 670px) {
+  .auth-page {
+    min-height: 100dvh;
+  }
+  .modal {
+    max-height: 90dvh;
+    overflow-y: auto;
+  }
+  nav a,
+  button {
+    min-height: 44px;
+  }
+  input,
+  textarea,
+  select {
+    font-size: 16px;
+    max-width: 100%;
+  }
+  .composer {
+    bottom: calc(85px + env(safe-area-inset-bottom));
+  }
+}
+@media (max-width: 400px) {
+  header .status {
+    display: none;
+  }
+  nav a {
+    font-size: 9px;
   }
 }

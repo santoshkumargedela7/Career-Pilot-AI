@@ -22,6 +22,11 @@ public class InterviewEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(name="account_id", updatable=false)
+    private Long accountId;
+    @Column(name="request_id", updatable=false)
+    private java.util.UUID requestId;
+
     @Column(nullable = false)
     private String topic;
 

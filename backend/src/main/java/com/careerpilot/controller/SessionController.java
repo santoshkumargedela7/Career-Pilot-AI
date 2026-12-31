@@ -9,16 +9,17 @@ import java.util.Map;
 
 @RestController
 public class SessionController {
+    @org.springframework.beans.factory.annotation.Value("${careerpilot.signup:false}") private boolean signup;
     @GetMapping("/api/v1/session/csrf")
     public CsrfToken csrf(CsrfToken token) {
         return token;
     }
 
     @GetMapping("/api/v1/session/status")
-    public Map<String, Boolean> status(Authentication authentication) {
+    public Map<String, Object> status(Authentication authentication) {
         boolean authenticated = authentication != null
                 && authentication.isAuthenticated()
                 && !(authentication instanceof AnonymousAuthenticationToken);
-        return Map.of("authenticated", authenticated);
+        return Map.of("authenticated", authenticated, "signup", signup, "username", authenticated ? authentication.getName() : "");
     }
 }

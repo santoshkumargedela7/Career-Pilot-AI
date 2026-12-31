@@ -16,7 +16,7 @@ public class InterviewAgent {
 
     public String generateQuestion(String topic, int count) {
 
-        return chatClient.prompt()
+        return com.careerpilot.service.AiCalls.run(() -> chatClient.prompt()
 
                 .system(com.careerpilot.config.Prompts.read("interview-text"))
 
@@ -30,11 +30,11 @@ public class InterviewAgent {
 
                 .call()
 
-                .content();
+                .content());
     }
 
     public InterviewResponse generateInterview(InterviewRequest request){
-        InterviewResponse response = chatClient.prompt()
+        InterviewResponse response = com.careerpilot.service.AiCalls.run(() -> chatClient.prompt()
                 .system(com.careerpilot.config.Prompts.read("interview-json"))
 
                 .user(user -> user
@@ -51,7 +51,7 @@ public class InterviewAgent {
 
                 .call()
 
-                .entity(InterviewResponse.class);
+                .entity(InterviewResponse.class));
 
         if (response == null || response.questions() == null) {
             throw new IllegalStateException(

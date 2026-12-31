@@ -76,10 +76,10 @@ public class DocumentController {
     @GetMapping("/all")
     @Operation(summary = "Retrieve all uploaded documents")
     public ResponseEntity<List<DocumentSummaryResponse>>
-    getAllDocuments() {
+    getAllDocuments(@org.springframework.web.bind.annotation.RequestParam(name="page",defaultValue="0") int page) {
 
         return ResponseEntity.ok(
-                documentManagementService.getAllDocuments()
+                documentManagementService.getPage(page)
         );
     }
 

@@ -18,6 +18,7 @@ public class InterviewTools implements CareerPilotTool {
 
     @Tool(description = "List the five newest saved interview sessions with IDs and topics.")
     public List<InterviewSummaryResponse> getRecentInterviewHistory() {
+        com.careerpilot.service.AiCalls.countTool();
         log.info("TOOL CALLED: getRecentInterviewHistory");
         return service.getRecentInterviews(5);
     }
@@ -25,6 +26,7 @@ public class InterviewTools implements CareerPilotTool {
     @Tool(description = "Find the ten latest saved interview sessions matching part of a topic.")
     public List<InterviewSummaryResponse> searchInterviewsByTopic(
             @ToolParam(description = "Topic such as Java") String topic) {
+        com.careerpilot.service.AiCalls.countTool();
         log.info("TOOL CALLED: searchInterviewsByTopic");
         if (topic == null || topic.isBlank() || topic.length() > 255) return List.of();
         return service.searchInterviewHistory(topic);
@@ -32,6 +34,7 @@ public class InterviewTools implements CareerPilotTool {
 
     @Tool(description = "Retrieve one saved session for revision using an existing numeric interview ID.")
     public Object getInterviewDetails(@ToolParam(description = "Interview session ID") Long interviewId) {
+        com.careerpilot.service.AiCalls.countTool();
         log.info("TOOL CALLED: getInterviewDetails");
         if (interviewId == null || interviewId < 1) return "Invalid interview ID";
         try {
@@ -44,6 +47,7 @@ public class InterviewTools implements CareerPilotTool {
 
     @Tool(description = "Count saved interview sessions and total requested questions.")
     public InterviewStatisticsResponse getInterviewStatistics() {
+        com.careerpilot.service.AiCalls.countTool();
         log.info("TOOL CALLED: getInterviewStatistics");
         return service.getStatistics();
     }

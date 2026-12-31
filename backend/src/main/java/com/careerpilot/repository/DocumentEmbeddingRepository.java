@@ -13,17 +13,11 @@ import java.util.UUID;
 
 public interface DocumentEmbeddingRepository extends JpaRepository<DocumentEmbedding, Long> {
 
-    List<DocumentEmbedding> findByCategoryIgnoreCase(String category);
-
-    List<DocumentEmbedding> findBySourceIgnoreCase(String source);
-
-    boolean existsByContent(String content);
-
-    List<DocumentEmbedding> findByDocumentIdOrderByChunkIndexAsc(UUID documentId);
-
-    long countByDocumentId(UUID documentId);
-
-    boolean existsByDocumentId(UUID documentId);
+    boolean existsByAccountIdAndContent(Long owner, String content);
+    Optional<DocumentEmbedding> findByAccountIdAndId(Long owner, Long id);
+    List<DocumentEmbedding> findByAccountIdAndDocumentIdOrderByChunkIndexAsc(Long owner, UUID documentId);
+    List<DocumentEmbedding> findByAccountIdOrderByIdDesc(Long owner, org.springframework.data.domain.Pageable page);
+    List<DocumentEmbedding> findByAccountIdAndIdLessThanOrderByIdDesc(Long owner, Long cursor, org.springframework.data.domain.Pageable page);
 
     // Retrieve all uploaded document summaries
     @Query("""
@@ -35,11 +29,11 @@ public interface DocumentEmbeddingRepository extends JpaRepository<DocumentEmbed
                 MIN(d.createdAt)
             )
             FROM DocumentEmbedding d
-            WHERE d.documentId IS NOT NULL
+            WHERE d.accountId = :owner AND d.documentId IS NOT NULL
             GROUP BY d.documentId, d.fileName, d.fileType
             ORDER BY MIN(d.createdAt) DESC
             """)
-    List<DocumentSummaryResponse> findAllDocumentSummaries();
+    List<DocumentSummaryResponse> findAllDocumentSummaries(@Param("owner") Long owner, org.springframework.data.domain.Pageable page);
 
     // Retrieve one uploaded document summary
     @Query("""
@@ -51,16 +45,16 @@ public interface DocumentEmbeddingRepository extends JpaRepository<DocumentEmbed
                 MIN(d.createdAt)
             )
             FROM DocumentEmbedding d
-            WHERE d.documentId = :documentId
+            WHERE d.accountId = :owner AND d.documentId = :documentId
             GROUP BY d.documentId, d.fileName, d.fileType
             """)
-    Optional<DocumentSummaryResponse> findDocumentSummaryById(@Param("documentId") UUID documentId);
+    Optional<DocumentSummaryResponse> findDocumentSummaryById(@Param("owner") Long owner, @Param("documentId") UUID documentId);
 
     // Delete all chunks belonging to one document
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("""
             DELETE FROM DocumentEmbedding d
-            WHERE d.documentId = :documentId
+            WHERE d.accountId = :owner AND d.documentId = :documentId
             """)
-    int deleteDocumentChunks(@Param("documentId") UUID documentId);
+    int deleteDocumentChunks(@Param("owner") Long owner, @Param("documentId") UUID documentId);
 }

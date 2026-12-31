@@ -14,12 +14,14 @@ import static org.mockito.Mockito.*;
 
 class InterviewFeaturesTest {
     private final InterviewRepository repo = mock(InterviewRepository.class);
-    private final InterviewService interviews = new InterviewService(null, repo);
+    private final com.careerpilot.service.CurrentUserService user = mock(com.careerpilot.service.CurrentUserService.class);
+    { when(user.id()).thenReturn(12L); }
+    private final InterviewService interviews = new InterviewService(user, null, repo);
     private final InterviewTools tools = new InterviewTools(interviews);
 
     @Test void totals() {
-        when(repo.count()).thenReturn(7L);
-        when(repo.getTotalQuestionCount()).thenReturn(25L);
+        when(repo.countByAccountId(12L)).thenReturn(7L);
+        when(repo.getTotalQuestionCount(12L)).thenReturn(25L);
         var totals = tools.getInterviewStatistics();
         assertEquals(7L, totals.totalInterviewSessions());
         assertEquals(25L, totals.totalQuestions());
@@ -28,8 +30,8 @@ class InterviewFeaturesTest {
     @Test void summariesAreBounded() {
         tools.getRecentInterviewHistory();
         tools.searchInterviewsByTopic("  Java ");
-        verify(repo).findInterviewSummaries(PageRequest.of(0,5));
-        verify(repo).findSummariesByTopic("Java", PageRequest.of(0,10));
+        verify(repo).findInterviewSummaries(12L, PageRequest.of(0,5));
+        verify(repo).findSummariesByTopic(12L, "Java", PageRequest.of(0,10));
         verifyNoMoreInteractions(repo);
     }
 
