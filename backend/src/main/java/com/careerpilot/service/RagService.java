@@ -88,7 +88,7 @@ public class RagService {
     // Generate context-aware AI response
     private String generateAnswer(String question, String context) {
 
-        String answer = chatClient.prompt()
+        String answer = com.careerpilot.service.AiCalls.run(() -> chatClient.prompt()
 
                 .system(com.careerpilot.config.Prompts.read("rag"))
 
@@ -109,7 +109,7 @@ public class RagService {
 
                 .call()
 
-                .content();
+                .content());
 
         if (answer == null || answer.isBlank()) {
 

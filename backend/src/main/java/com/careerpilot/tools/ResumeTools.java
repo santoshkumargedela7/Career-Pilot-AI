@@ -19,6 +19,7 @@ public class ResumeTools implements CareerPilotTool {
     @Tool(description = "Retrieve evidence for questions about skills, projects or experience in one resume. Find its UUID using getUploadedDocuments first if unknown.")
     public Object searchResume(@ToolParam(description = "Upload UUID") String documentId,
                                @ToolParam(description = "Resume search question") String question) {
+        com.careerpilot.service.AiCalls.countTool();
         log.info("TOOL CALLED: searchResume");
         if (documentId == null || question == null || question.isBlank() || question.length() > 2000)
             return "Supply a document UUID and a question up to 2000 characters.";

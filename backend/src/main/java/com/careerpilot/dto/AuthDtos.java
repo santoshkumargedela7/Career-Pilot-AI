@@ -9,6 +9,6 @@ public class AuthDtos {
             @NotBlank @Size(min = 6, max = 128) String password) {}
 
     public record SignupRequest(
-            @NotBlank @Size(min = 3, max = 50) String username,
-            @NotBlank @Size(min = 6, max = 128) String password) {}
+            @NotBlank @jakarta.validation.constraints.Pattern(regexp="[a-zA-Z0-9_.-]{3,50}") String username,
+            @NotBlank @Size(min = 12, max = 72) String password) {}
 }

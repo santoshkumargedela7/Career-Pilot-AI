@@ -44,7 +44,7 @@ public class DocumentService {
         String fileName = file.getOriginalFilename();
 
         // Step 3: Validate file name
-        if (fileName == null || fileName.isBlank()) {
+        if (fileName == null || fileName.isBlank() || fileName.length()>240 || fileName.contains("/") || fileName.contains("\\") || fileName.chars().anyMatch(Character::isISOControl)) {
 
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
@@ -56,8 +56,12 @@ public class DocumentService {
         String lowerCaseFileName =
                 fileName.toLowerCase(Locale.ROOT);
 
-        try {
-
+        try (InputStream stream=file.getInputStream()) {
+            String header=new String(stream.readNBytes(5),java.nio.charset.StandardCharsets.ISO_8859_1);
+            if ((lowerCaseFileName.endsWith(".pdf") && !header.equals("%PDF-")) ||
+                (lowerCaseFileName.endsWith(".docx") && !header.startsWith("PK"))) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"File format does not match extension");
+            }
             // Step 5: Process PDF document
             if (lowerCaseFileName.endsWith(".pdf")) {
 
@@ -171,6 +175,8 @@ public class DocumentService {
             );
         }
 
+        if(extractedText.length()>250000)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Too much text in document");
         // Return final response
         return new DocumentResponse(
                 file.getOriginalFilename(),

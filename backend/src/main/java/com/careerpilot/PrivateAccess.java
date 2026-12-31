@@ -48,10 +48,12 @@ public class PrivateAccess {
                         .requestMatchers("/", "/index.html", "/login", "/assets/**", "/icon.svg",
                                 "/icon-192.png", "/icon-512.png", "/flight.svg",
                                 "/manifest.webmanifest", "/favicon.ico", "/api/v1/auth/**",
-                                "/api/v1/session/csrf", "/api/v1/session/status").permitAll()
+                                "/api/v1/session/csrf", "/api/v1/session/status",
+                                "/actuator/health", "/actuator/health/**").permitAll()
+                        .requestMatchers("/api/v1/vectors/**","/api/v1/embeddings/**","/actuator/**").denyAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(exceptions -> exceptions.authenticationEntryPoint(
-                        (request, response, exception) -> response.sendError(401)))
+                        (request, response, exception) -> response.setStatus(401)))
                 .build();
     }
 }

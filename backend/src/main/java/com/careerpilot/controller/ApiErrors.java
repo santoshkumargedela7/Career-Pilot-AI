@@ -26,4 +26,17 @@ public class ApiErrors {
     public ProblemDetail oversized() {
         return ProblemDetail.forStatusAndDetail(HttpStatus.valueOf(413), "Upload exceeds size limit");
     }
+
+    @ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class)
+    public ProblemDetail conflict() {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,"Record conflicts with existing data");
+    }
+    @ExceptionHandler(org.springframework.dao.DataAccessResourceFailureException.class)
+    public ProblemDetail unavailable() {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE,"Database temporarily unavailable");
+    }
+    @ExceptionHandler(org.springframework.http.converter.HttpMessageNotReadableException.class)
+    public ProblemDetail invalid() {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST,"Invalid request body");
+    }
 }
