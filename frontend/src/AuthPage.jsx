@@ -116,7 +116,7 @@ export function AuthPage({ signup }) {
             {message}
           </p>
         )}
-        <button className="primary auth-submit" disabled={busy}>
+        <button type="submit" className="primary auth-submit" disabled={busy}>
           {busy ? "Please wait…" : labels[mode]}
         </button>
         {signup && mode === "login" && (
