@@ -36,10 +36,14 @@ export function AuthPage({signup}) {
 
   function change(next,message="") {
     setMode(next); setNote(message); fail("");
+    requestAnimationFrame(()=>document.querySelector("#signin input")?.focus());
     if(purpose[next]) {tick(Date.now());setUntil(Date.now()+60000);}
     if(next==="signup" || next==="login") history.replaceState(null,"",next==="signup"?"#signup":"#signin");
   }
-  function focusForm() { document.querySelector("#signin input")?.focus(); }
+  function focusForm() {
+    if(mode!=="login")change("login");
+    requestAnimationFrame(()=>document.querySelector("#signin input")?.focus());
+  }
   async function resend() {
     setBusy(true);fail("");setNote("");
     try {

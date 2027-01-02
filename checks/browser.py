@@ -144,10 +144,28 @@ with sync_playwright() as pw:
         with screen.expect_download() as result:
             screen.get_by_role("button",name="Download report").click()
         assert "Discuss proxies" in result.value.path().read_text()
+    desktop.get_by_role("button",name="Back to practice").click()
+    desktop.get_by_role("button",name="Progress",exact=True).click()
+    expect(desktop.get_by_text("Progress by topic")).to_be_visible()
+    desktop.get_by_role("button",name="Java 8",exact=True).click()
+    desktop.get_by_label("Java stream operations").fill("distinct().sorted(Comparator.reverseOrder()).skip(1).limit(1)")
+    expect(desktop.get_by_text("[7] · Sample matched")).to_be_visible()
+    desktop.get_by_role("button",name="Jobs",exact=True).click()
+    desktop.get_by_role("button",name="Add application").click()
+    desktop.get_by_label("Company",exact=True).fill("Test company")
+    desktop.get_by_label("Role",exact=True).fill("Developer")
+    desktop.get_by_role("button",name="Save application").click()
+    expect(desktop.get_by_text("Test company · Developer")).to_be_visible()
+    job=request(a,"/applications")[0]
+    assert request(b,"/applications")==[]
+    key="/applications/"+job["id"]+"/0"
+    request(b,key,"DELETE",status=409)
+    request(a,key,"PUT",dict(job["details"],stage="Offer"))
+    request(a,key,"DELETE",status=409)
+    request(a,key[:-1]+"1","DELETE",status=204)
     request(a,"/practice/"+sid,"DELETE",status=204)
     assert request(a,"/practice")==[]
     request(b,"/auth/logout","POST",{})
-    request(b,"/study",status=401)
     request(b,"/study",status=401)
     recovery=browser.new_context()
     page=recovery.new_page()
@@ -174,4 +192,13 @@ with sync_playwright() as pw:
         "update login_otp set sent_at=now()-interval '61 seconds'"],check=True)
     request(recovery,"/auth/login","POST",dict(username=owner,password=newpass),202)
     request(recovery,"/auth/login/resend","POST",{},429)
+    old_code=mailcode(owner,"sign-in")
+    subprocess.run(["psql","-h","127.0.0.1","-U","postgres","-d","careerpilot","-c",
+        "update login_otp set sent_at=now()-interval '61 seconds'"],check=True)
+    request(recovery,"/auth/login/resend","POST",{},204)
+    new_code=mailcode(owner,"sign-in")
+    if old_code!=new_code:
+        request(recovery,"/auth/login/verify","POST",{"code":old_code},400)
+    request(recovery,"/auth/login/verify","POST",{"code":new_code})
+    assert request(recovery,"/session/status")["authenticated"]
     browser.close()

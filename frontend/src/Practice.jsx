@@ -1,3 +1,4 @@
+import { Jobs, Voice, Trends, Coding } from "./CareerTools";
 import React, { useState } from "react";
 import { api } from "./api";
 import { useLoad } from "./Shared";
@@ -64,10 +65,11 @@ export function Practice() {
     {busy && <p role="status">Working on your request…</p>}
     {!session ? <>
       <div className="pr-row">
-        {["mock","match"].map(key=><button key={key} disabled={busy} aria-pressed={mode===key}
+        {["mock","match","jobs","trends","code"].map(key=><button key={key} disabled={busy} aria-pressed={mode===key}
           className={mode===key?"primary":"secondary"} onClick={()=>{setMode(key);fail("");}}>
-          {key==="mock"?"Mock interview":"Résumé vs job"}</button>)}
+          {{mock:"Mock interview",match:"Résumé vs job",jobs:"Jobs",trends:"Progress",code:"Java 8"}[key]}</button>)}
       </div>
+      {mode==="jobs"?<Jobs/>:mode==="trends"?<Trends finished={finished}/>:mode==="code"?<Coding/>:
       <form className="card" onSubmit={submit}>
         <fieldset disabled={busy}>
           {mode==="mock" ? <>
@@ -99,7 +101,7 @@ export function Practice() {
           <small>Gemini processes your input and up to the first 10 document chunks. Remove confidential details. Interview responses are saved to your account.</small>
           <button className="primary">{mode==="mock"?"Start interview":"Compare skills"}</button>
         </fieldset>
-      </form>
+      </form>}
       {mode==="match" && match && <section className="card" aria-live="polite">
         {Object.entries({evidence:"Evidence in your résumé",gaps:"Missing evidence in this excerpt",preparation:"What to practise"}).map(([k,title])=>
           <div key={k}><h3>{title}</h3><ul>{match[k].length?match[k].map((s,i)=><li key={i}>{s}</li>):<li>None identified</li>}</ul></div>)}
@@ -126,6 +128,8 @@ export function Practice() {
         <progress value={turns.length} max={session.setup.total}/>
         {session.question && <form onSubmit={submit}>
           <p>{session.question}</p>
+          <Voice key={turns.length} question={session.question} disabled={busy}
+            append={text=>setAnswer(old=>(old+" "+text).trim().slice(0,3500))}/>
           <label>Your answer<textarea required maxLength={3500} rows={7} disabled={busy} value={answer}
             onChange={e=>setAnswer(e.target.value)} placeholder="Explain your approach, give an example and discuss trade-offs."/></label>
           <button disabled={busy||!answer.trim()} className="primary">Evaluate answer</button>

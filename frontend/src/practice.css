@@ -17,3 +17,12 @@
 .practice details{margin-top:12px}
 .practice summary,.practice a{color:#5934c5}
 @media(max-width:640px){.pr-grid{grid-template-columns:1fr}.practice{font-size:16px}.practice .pr-row{gap:9px}}
+
+.pr-job{border-top:1px solid var(--line);padding:18px 0;margin-top:12px;overflow-wrap:anywhere}
+.pr-job h3{margin-top:4px}
+.pr-job small{color:#5934c5;font-weight:700}
+.trend-bars{display:flex;align-items:flex-end;gap:12px;margin-top:16px}
+.trend-bars div{flex:1;text-align:center;font-variant-numeric:tabular-nums}
+.trend-bars i{display:block;margin-top:6px;border-radius:6px 6px 0 0;background:#7550d8}
+.practice pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:14px;background:#f6f4ff;border-radius:12px}
+.practice section{min-width:0}
