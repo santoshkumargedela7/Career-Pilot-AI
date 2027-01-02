@@ -9,6 +9,7 @@ import java.util.Map;
 
 @RestController
 public class SessionController {
+    @org.springframework.beans.factory.annotation.Autowired private com.careerpilot.service.SignupInvite invite;
     @org.springframework.beans.factory.annotation.Value("${careerpilot.signup:false}") private boolean signup;
     @GetMapping("/api/v1/session/csrf")
     public CsrfToken csrf(CsrfToken token) {
@@ -20,6 +21,6 @@ public class SessionController {
         boolean authenticated = authentication != null
                 && authentication.isAuthenticated()
                 && !(authentication instanceof AnonymousAuthenticationToken);
-        return Map.of("authenticated", authenticated, "signup", signup, "username", authenticated ? authentication.getName() : "");
+        return Map.of("authenticated", authenticated, "signup", invite.configured() ? invite.open() : signup, "username", authenticated ? authentication.getName() : "");
     }
 }

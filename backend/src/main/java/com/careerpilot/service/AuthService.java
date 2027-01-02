@@ -21,6 +21,10 @@ public class AuthService {
 
     @Transactional
     public void signup(AuthDtos.SignupRequest request) {
+        accounts.save(prepare(request));
+    }
+
+    public AccountEntity prepare(AuthDtos.SignupRequest request) {
         String username = request.username().trim();
         if (accounts.existsByUsernameIgnoreCase(username)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Username is already in use");
@@ -31,6 +35,6 @@ public class AuthService {
         pending.setEmail(request.email().trim().toLowerCase(java.util.Locale.ROOT));
         pending.setPasswordHash(passwordEncoder.encode(request.password()));
         pending.setEnabled(true);
-        accounts.save(pending);
+        return pending;
     }
 }
