@@ -7,6 +7,10 @@ export function AuthPage({ signup }) {
   const [message, setMessage] = useState("");
   const [success, setSuccess] = useState(false);
 
+  function focusForm() {
+    document.querySelector("#signin input")?.focus();
+  }
+
   function update(event) {
     setValues((current) => ({
       ...current,
@@ -60,13 +64,27 @@ export function AuthPage({ signup }) {
     signup: "Create account",
   };
   return (
-    <main className="auth-page">
+    <div className="welcome">
+      <div className="welcome-bar">
+        <a href="/" className="brand"><img width="32" height="32" src="/icon.svg" alt="" />Career<span>Pilot AI</span></a>
+        <a href="#signin" onClick={focusForm}>Sign in ↓</a>
+      </div>
+      <main className="welcome-grid">
+        <section className="intro">
+          <span className="eyebrow">Interview practice</span>
+          <h1>Turn your experience into <em>clear answers.</em></h1>
+          <p>CareerPilot AI helps you practise technical interviews. Choose a topic and difficulty, or upload a résumé to explore questions about your own projects.</p>
+          <details>
+            <summary>Try a sample question</summary>
+            <strong>Spring Boot · Intermediate</strong>
+            <p>A payment request times out. How would you retry it without charging the customer twice?</p>
+            <p><b>Answer guide</b> Give each payment an idempotency key. Store it with a unique constraint and check the original payment status before retrying. Return the saved result for a completed payment.</p>
+          </details>
+        </section>
+        <div id="signin">
       <form key={mode} className="auth-card" onSubmit={submit}>
-        <a className="brand" href="/">
-          <img src="/icon.svg" alt="" />
-          Career<span>Pilot</span>
-        </a>
-        <h1>{labels[mode]}</h1>
+
+        <h2>{labels[mode]}</h2>
         <p className="auth-subtitle">
           {mode === "confirm" ? "Enter the code sent to your invited email within five minutes to create your account." : mode === "verify" ? "Enter the six-digit code sent to your account email. It expires in five minutes. To request a new code, return to sign in after 60 seconds." : mode === "signup"
             ? "Use 3–50 letters, digits, dots, underscores or hyphens for your username and a password of 12–72 characters (maximum 72 bytes)."
@@ -174,6 +192,14 @@ export function AuthPage({ signup }) {
           </button>
         )}
       </form>
-    </main>
+        </div>
+      </main>
+      <section className="benefits" aria-label="Practice tools">
+        <div><b>01</b><h2>Prepare by topic</h2><p>Generate a practice set for your experience level, from Java basics to distributed systems.</p></div>
+        <div><b>02</b><h2>Explore your résumé</h2><p>Ask questions about uploaded documents and use the answers to prepare project examples.</p></div>
+        <div><b>03</b><h2>Review your progress</h2><p>Save questions, revisit previous sessions and track your daily study goal.</p></div>
+      </section>
+      <footer><a href="mailto:santoshgedela345@gmail.com">Contact support</a> <a href="/privacy">Privacy Policy</a><a href="/terms">Terms of Service</a></footer>
+    </div>
   );
 }

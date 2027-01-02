@@ -45,7 +45,7 @@ public class PrivateAccess {
     @Bean
     SecurityFilterChain access(HttpSecurity http) throws Exception {
         return http.authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/", "/index.html", "/login", "/assets/**", "/icon.svg",
+                        .requestMatchers("/", "/index.html", "/privacy", "/terms", "/login", "/assets/**", "/icon.svg",
                                 "/icon-192.png", "/icon-512.png", "/flight.svg",
                                 "/manifest.webmanifest", "/favicon.ico", "/api/v1/auth/**",
                                 "/api/v1/session/csrf", "/api/v1/session/status",

@@ -24,6 +24,7 @@ import { createRoot } from "react-dom/client";
 import "@fontsource-variable/inter";
 import "@fontsource-variable/manrope";
 import "./style.css";
+import "./welcome.css";
 const paths = {
   home: ["Overview", LayoutDashboard],
   library: ["My interviews", Library],
