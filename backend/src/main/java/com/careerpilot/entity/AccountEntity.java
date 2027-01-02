@@ -16,6 +16,11 @@ public class AccountEntity {
     @Column(unique = true, length = 254)
     private String email;
 
+    @Column(name="full_name",length=100)
+    private String fullName;
+    public void setFullName(String name) { fullName=name; }
+    public String getFullName() { return fullName; }
+
     @Column(name = "password_hash", nullable = false)
     private String passwordHash;
 

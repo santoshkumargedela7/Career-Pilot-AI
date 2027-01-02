@@ -40,3 +40,16 @@ CREATE TABLE IF NOT EXISTS mock_interviews (
  updated_at timestamptz NOT NULL DEFAULT now(), revision int NOT NULL DEFAULT 0, payload jsonb NOT NULL
 );
 CREATE INDEX IF NOT EXISTS mock_owner ON mock_interviews(account_id,updated_at DESC);
+
+CREATE TABLE IF NOT EXISTS job_applications (
+ id uuid PRIMARY KEY, account_id bigint NOT NULL REFERENCES careerpilot_accounts(id) ON DELETE CASCADE,
+ revision int NOT NULL DEFAULT 0, details jsonb NOT NULL, updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS job_applications_owner ON job_applications(account_id, updated_at DESC);
+
+ALTER TABLE careerpilot_accounts ADD COLUMN IF NOT EXISTS full_name varchar(100);
+CREATE TABLE IF NOT EXISTS email_challenges (
+ purpose varchar(12) NOT NULL, email varchar(254) NOT NULL, challenge uuid UNIQUE NOT NULL,
+ digest text NOT NULL, attempts integer NOT NULL DEFAULT 0, sent_at timestamptz NOT NULL,
+ window_start timestamptz NOT NULL, sends integer NOT NULL, PRIMARY KEY(purpose,email)
+);

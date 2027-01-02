@@ -33,13 +33,17 @@ public class GmailOtpSender {
     }
 
     public void send(String recipient, String code) {
+        send(recipient,code,"sign-in");
+    }
+
+    public void send(String recipient, String code, String purpose) {
         if (from.isBlank())
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Email is not configured");
         var message = new SimpleMailMessage();
         message.setFrom(from);
         message.setTo(recipient);
-        message.setSubject("CareerPilot AI verification code");
-        message.setText("Your CareerPilot AI code is " + code
+        message.setSubject("CareerPilot AI " + purpose + " code");
+        message.setText( "Your CareerPilot AI " + purpose + " code is " + code
                 + ". It expires in 5 minutes. Never share this code. If you did not request it, ignore this email.");
         try {
             if ("gmail-api".equals(transport)) {

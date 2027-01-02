@@ -1,68 +1,70 @@
+import React, { useEffect, useState } from "react";
 import { api } from "./api";
-import React, { useState } from "react";
-export function AuthPage({ signup }) {
-  const [mode, setMode] = useState("login");
-  const [values, setValues] = useState({});
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
-  const [success, setSuccess] = useState(false);
 
-  function focusForm() {
-    document.querySelector("#signin input")?.focus();
+function Password({confirm=false,login=false}) {
+  const [visible,toggle]=useState(false);
+  const name=confirm?"confirmPassword":"password";
+  const label=confirm?"Confirm password":login?"Password":"New password";
+  return <div>
+    <label htmlFor={name}>{label}</label>
+    <div className="secret-field">
+      <input id={name} name={name} type={visible?"text":"password"} required
+        minLength={login?6:12} maxLength={login?128:72}
+        autoComplete={login?"current-password":"new-password"}/>
+      <button type="button" aria-label={(visible?"Hide ":"Show ")+label.toLowerCase()}
+        onClick={()=>toggle(!visible)}>{visible?"Hide":"Show"}</button>
+    </div>
+  </div>;
+}
+
+const labels={login:"Sign in",signup:"Create account",forgot:"Forgot password",verify:"Verify code",
+  confirm:"Confirm email",reset:"Reset password"};
+const purpose={verify:"login",confirm:"signup",reset:"forgot"};
+const paths={login:"login",signup:"signup",forgot:"forgot",verify:"login/verify",confirm:"signup/verify",reset:"reset"};
+const recovery="If an account uses this email, a reset code will arrive shortly. Check spam too.";
+
+export function AuthPage({signup}) {
+  const [mode,setMode]=useState(signup && location.hash==="#signup"?"signup":"login");
+  const [busy,setBusy]=useState(false),[note,setNote]=useState(""),[error,fail]=useState("");
+  const [until,setUntil]=useState(0),[now,tick]=useState(Date.now);
+  const remaining=Math.max(0,Math.ceil((until-now)/1000));
+  useEffect(()=>{
+    if(!remaining) return;
+    const id=setInterval(()=>tick(Date.now()),500);
+    return ()=>clearInterval(id);
+  },[until,!!remaining]);
+
+  function change(next,message="") {
+    setMode(next); setNote(message); fail("");
+    if(purpose[next]) {tick(Date.now());setUntil(Date.now()+60000);}
+    if(next==="signup" || next==="login") history.replaceState(null,"",next==="signup"?"#signup":"#signin");
   }
-
-  function update(event) {
-    setValues((current) => ({
-      ...current,
-      [event.target.name]: event.target.value,
-    }));
+  function focusForm() { document.querySelector("#signin input")?.focus(); }
+  async function resend() {
+    setBusy(true);fail("");setNote("");
+    try {
+      await api("/auth/"+purpose[mode]+"/resend",{});
+      tick(Date.now());setUntil(Date.now()+60000);
+      setNote(mode==="reset"?recovery:"New code sent. Use the latest email.");
+      document.querySelector("#signin [name=code]").value="";
+    } catch(e) {fail(e.message);} finally {setBusy(false);}
   }
-
   async function submit(event) {
     event.preventDefault();
-    setBusy(true);
-    setMessage("");
-    setSuccess(false);
-    try {
-      if (mode === "verify") {
-        await api("/auth/login/verify", { code: values.code });
-        location.replace("/?signed-in");
-      } else if (mode === "login") {
-        const reply = await api("/auth/login", { username: values.username, password: values.password });
-        if (!reply.otpRequired) throw new Error("Verification could not start.");
-        setValues({});
-        setMode("verify");
-      } else {
-        if (mode === "signup") {
-          const result = await api("/auth/signup", values);
-          if (result.verifySignup) {
-            setValues({});
-            setMode("confirm");
-            return;
-          }
-        } else {
-          await api("/auth/signup/verify", { code: values.code });
-        }
-        setMode("login");
-        setValues({});
-        setMessage(
-          "Account created. Sign in with your new username and password.",
-        );
-        setSuccess(true);
-      }
-    } catch (error) {
-      setMessage(error.message);
-    } finally {
-      setBusy(false);
+    const data=Object.fromEntries(new FormData(event.currentTarget));
+    if(data.confirmPassword!==undefined && data.password!==data.confirmPassword) {
+      fail("Passwords must match.");return;
     }
+    setBusy(true);fail("");setNote("");
+    try {
+      await api("/auth/"+paths[mode],data);
+      if(mode==="verify") location.replace("/?signed-in");
+      else if(mode==="login") change("verify");
+      else if(mode==="signup") change("confirm");
+      else if(mode==="forgot") change("reset",recovery);
+      else change("login",mode==="reset"?"Password updated. Sign in again.":"Email verified. Sign in to your new account.");
+    } catch(e) {fail(e.message);} finally {setBusy(false);}
   }
-
-  const labels = {
-    login: "Sign in",
-    verify: "Verify code",
-    confirm: "Confirm email",
-    signup: "Create account",
-  };
   return (
     <div className="welcome">
       <div className="welcome-bar">
@@ -83,114 +85,31 @@ export function AuthPage({ signup }) {
         </section>
         <div id="signin">
       <form key={mode} className="auth-card" onSubmit={submit}>
-
         <h2>{labels[mode]}</h2>
-        <p className="auth-subtitle">
-          {mode === "confirm" ? "Enter the code sent to your invited email within five minutes to create your account." : mode === "verify" ? "Enter the six-digit code sent to your account email. It expires in five minutes. To request a new code, return to sign in after 60 seconds." : mode === "signup"
-            ? "Use 3–50 letters, digits, dots, underscores or hyphens for your username and a password of 12–72 characters (maximum 72 bytes)."
-            : "Sign in to continue to your workspace."}
-        </p>
-        {(mode === "verify" || mode === "confirm") && (
-          <label>
-            Email code
-            <input name="code" autoComplete="one-time-code" inputMode="numeric"
-              pattern="[0-9]{6}" maxLength={6} required onChange={update} />
-          </label>
-        )}
-        {mode === "login" && (
-          <>
-            <label>
-              Username
-              <input
-                name="username"
-                autoComplete="username"
-                required
-                onChange={update}
-              />
-            </label>
-            <label>
-              Password
-              <input
-                name="password"
-                type="password"
-                autoComplete="current-password"
-                required
-                onChange={update}
-              />
-            </label>
-          </>
-        )}
-        {mode === "signup" && (
-          <>
-            <label>
-              Email for sign-in codes
-              <input name="email" type="email" autoComplete="email" maxLength={254}
-                required onChange={update} />
-            </label>
-            <label>
-              Username
-              <input
-                name="username"
-                minLength="3"
-                maxLength="50"
-                autoComplete="username"
-                required
-                onChange={update}
-              />
-            </label>
-            <label>
-              Password
-              <input
-                name="password"
-                type="password"
-                minLength="12"
-                maxLength="72"
-                autoComplete="new-password"
-                required
-                onChange={update}
-              />
-            </label>
-          </>
-        )}
-        {message && (
-          <p
-            className={success ? "auth-message success" : "auth-message"}
-            role="status"
-          >
-            {message}
-          </p>
-        )}
-        <button type="submit" className="primary auth-submit" disabled={busy}>
-          {busy ? "Please wait…" : labels[mode]}
+        {mode==="login" && <p className="auth-subtitle">Sign in to continue to your workspace.</p>}
+        {note && <p className="auth-message success" role="status">{note}</p>}
+        {mode==="signup" && <label>Full name<input name="name" autoComplete="name" required maxLength={100}/></label>}
+        {["login","signup"].includes(mode) && <label>Username<input name="username" autoComplete="username" required
+          pattern={mode==="signup"?"[a-zA-Z0-9_.\\-]{3,50}":undefined} maxLength={50}/>
+          {mode==="signup" && <small>3–50 letters, digits, dots, underscores or hyphens.</small>}</label>}
+        {["signup","forgot"].includes(mode) && <label>Email address<input name="email" type="email" autoComplete="email" required maxLength={254}/></label>}
+        {purpose[mode] && <label>Email code
+          <input name="code" autoComplete="one-time-code" inputMode="numeric" required pattern="[0-9]{6}" maxLength={6}/>
+          <small>Six digits · Valid for five minutes · Five attempts</small></label>}
+        {mode==="login" && <Password login/>}
+        {["signup","reset"].includes(mode) && <>
+          <Password/><small>12–72 characters, maximum 72 bytes.</small><Password confirm/>
+        </>}
+        {error && <p role="alert" className="auth-message">{error}</p>}
+        <button className="primary auth-submit" type="submit" disabled={busy}>
+          {busy?"Please wait…":mode==="forgot"?"Send reset code":mode==="signup"?"Send verification code":labels[mode]}
         </button>
-        {signup && mode === "login" && (
-          <div className="auth-links">
-            <button
-              type="button"
-              className="link"
-              onClick={() => {
-                setValues({});
-                setMode("signup");
-                setMessage("");
-              }}
-            >
-              Create account
-            </button>
-          </div>
-        )}
-        {mode !== "login" && (
-          <button
-            type="button"
-            className="link auth-back" disabled={busy}
-            onClick={() => {
-              setValues({});
-              setMode("login");
-              setMessage("");
-            }}
-          >
-            Back to sign in
-          </button>
-        )}
+        {purpose[mode] && <button type="button" className="link" disabled={busy||remaining>0}
+          onClick={resend}>{remaining?"Resend code in "+remaining+"s":"Resend code"}</button>}
+        {mode==="login" ? <>
+          <button type="button" className="link" disabled={busy} onClick={()=>change("forgot")}>Forgot password?</button>
+          {signup && <button className="secondary" type="button" disabled={busy} onClick={()=>change("signup")}>Create account</button>}
+        </> : <button type="button" className="link" disabled={busy} onClick={()=>change("login")}>Back to sign in</button>}
       </form>
         </div>
       </main>

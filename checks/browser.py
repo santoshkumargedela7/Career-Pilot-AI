@@ -17,9 +17,18 @@ def request(ctx,path,method="GET",data=None,status=200):
     assert response.status==status,(path,response.status,status)
     if status==200: return response.json()
 
+def mailcode(name,purpose):
+    import time
+    for _ in range(50):
+        with urllib.request.urlopen("http://127.0.0.1:8025/api/v1/message/latest") as response:
+            msg=json.load(response)
+        if msg["To"][0]["Address"]==name+"@example.org" and purpose in msg["Subject"]:
+            return re.search(r"code is ([0-9]{6})",msg["Text"]).group(1)
+        time.sleep(.2)
+    raise AssertionError("Expected email missing")
+
 def login(browser,name,width,create=False):
     ctx=browser.new_context(viewport={"width":width,"height":820})
-    if create: request(ctx,"/auth/signup","POST",{"username":name,"password":password,"email":name+"@example.org"},201)
     if not create:
         # Simulate elapsed cooldown in the disposable test database.
         subprocess.run(["psql","-h","127.0.0.1","-U","postgres","-d","careerpilot","-c",
@@ -37,6 +46,26 @@ def login(browser,name,width,create=False):
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth+1")
         page.get_by_role("link",name="Home",exact=True).click()
     request(ctx,"/study",status=401)
+    if create:
+        page.get_by_role("button",name="Create account").click()
+        page.locator('[name=name]').fill("Test Person")
+        page.locator('[name=username]').fill(name)
+        page.locator('[name=email]').fill(name+"@example.org")
+        page.locator('[name=password]').fill(password)
+        page.locator('[name=confirmPassword]').fill(password+"X")
+        page.get_by_role("button",name="Show new password").click()
+        expect(page.locator('[name=password]')).to_have_attribute("type","text")
+        page.locator("button[type=submit]").click()
+        expect(page.get_by_role("alert")).to_have_text("Passwords must match.")
+        page.locator('[name=confirmPassword]').fill(password)
+        page.locator("button[type=submit]").click()
+        expect(page.locator('[name=code]')).to_be_visible(timeout=12000)
+        expect(page.get_by_text(re.compile("Resend code in"))).to_be_disabled()
+        request(ctx,"/auth/signup/resend","POST",{},429)
+        request(ctx,"/auth/login","POST",{"username":name,"password":password},401)
+        page.locator('[name=code]').fill(mailcode(name,"registration"))
+        page.locator("button[type=submit]").click()
+        expect(page.get_by_text("Email verified. Sign in to your new account.")).to_be_visible()
     page.locator('[name=username]').fill(name)
     page.locator('[name=password]').fill(password)
     page.locator('button[type=submit]').click()
@@ -119,4 +148,30 @@ with sync_playwright() as pw:
     assert request(a,"/practice")==[]
     request(b,"/auth/logout","POST",{})
     request(b,"/study",status=401)
+    request(b,"/study",status=401)
+    recovery=browser.new_context()
+    page=recovery.new_page()
+    page.goto(base)
+    page.get_by_text("Forgot password?").click()
+    page.locator('[name=email]').fill(owner+"@example.org")
+    page.locator("button[type=submit]").click()
+    expect(page.locator('[name=code]')).to_be_visible()
+    code=mailcode(owner,"password reset")
+    newpass=uuid.uuid4().hex
+    data=dict(password=newpass,confirmPassword=newpass,code=code)
+    request(b,"/auth/reset","POST",data,400)
+    request(recovery,"/auth/reset","POST",dict(data,confirmPassword="different"),400)
+    page.locator('[name=code]').fill(code)
+    page.locator('[name=password]').fill(newpass)
+    page.locator('[name=confirmPassword]').fill(newpass)
+    page.locator("button[type=submit]").click()
+    expect(page.get_by_text("Password updated. Sign in again.")).to_be_visible()
+    request(recovery,"/auth/reset","POST",data,400)
+    request(a,"/study",status=401)
+    request(phone,"/study",status=401)
+    request(recovery,"/auth/login","POST",dict(username=owner,password=password),401)
+    subprocess.run(["psql","-h","127.0.0.1","-U","postgres","-d","careerpilot","-c",
+        "update login_otp set sent_at=now()-interval '61 seconds'"],check=True)
+    request(recovery,"/auth/login","POST",dict(username=owner,password=newpass),202)
+    request(recovery,"/auth/login/resend","POST",{},429)
     browser.close()

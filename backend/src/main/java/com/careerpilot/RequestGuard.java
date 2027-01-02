@@ -8,6 +8,8 @@ import org.springframework.web.servlet.config.annotation.*;
 
 @Component
 public class RequestGuard implements WebMvcConfigurer, HandlerInterceptor {
+    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
+    public RequestGuard(org.springframework.jdbc.core.JdbcTemplate jdbc) { this.jdbc=jdbc; }
     private static final org.slf4j.Logger log=org.slf4j.LoggerFactory.getLogger(RequestGuard.class);
     private final Map<String,Window> windows=new HashMap<>();
     private record Window(long end,int count) {}
@@ -30,12 +32,23 @@ public class RequestGuard implements WebMvcConfigurer, HandlerInterceptor {
         res.setHeader("X-Request-ID",id);
         req.setAttribute("start",System.nanoTime());
         var principal=req.getUserPrincipal();
+        if (principal!=null && !path.endsWith("/logout")) {
+            var session=req.getSession(false);
+            Object hash=session==null?null:session.getAttribute("signedPasswordHash");
+            if (hash==null || !Boolean.TRUE.equals(jdbc.queryForObject(
+                    "SELECT EXISTS(SELECT 1 FROM careerpilot_accounts WHERE lower(username)=lower(?) AND enabled AND password_hash=?)",
+                    Boolean.class,principal.getName(),hash))) {
+                if(session!=null) session.invalidate();
+                res.setStatus(401);
+                return false;
+            }
+        }
         if(principal!=null && req.getHeader("X-Account")!=null &&
            !principal.getName().equals(req.getHeader("X-Account"))) {
             res.setStatus(401);
             return false;
         }
-        boolean auth=path.endsWith("/login") || path.endsWith("/signup");
+        boolean auth=path.endsWith("/login") || path.endsWith("/signup") || path.endsWith("/forgot") || path.endsWith("/resend") || path.endsWith("/reset");
         boolean ai=path.matches(".*/(generate|preview|question|ask|chat|upload|extract|chunks|start|answer|match)$");
         if(!auth && !ai) return true;
         String who=auth || principal==null ? req.getRemoteAddr() : principal.getName();

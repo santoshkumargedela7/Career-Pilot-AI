@@ -20,7 +20,7 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/api/v1/auth")
 public class AuthController {
-    @org.springframework.beans.factory.annotation.Autowired private com.careerpilot.service.SignupInvite invite;
+    @org.springframework.beans.factory.annotation.Autowired private com.careerpilot.service.EmailChallenges challenges;
     @org.springframework.beans.factory.annotation.Value("${careerpilot.signup:false}") private boolean signupEnabled;
     private final com.careerpilot.service.LoginOtp otp;
     private final AuthService authService;
@@ -70,19 +70,42 @@ public class AuthController {
 
     @PostMapping("/signup")
     public ResponseEntity<?> signup(@Valid @RequestBody AuthDtos.SignupRequest request, HttpServletRequest http) {
-        if (!signupEnabled && !invite.configured()) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Registration is closed");
-        if(request.password().getBytes(java.nio.charset.StandardCharsets.UTF_8).length>72) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Password exceeds 72 bytes");
-        if (invite.configured()) {
-            invite.begin(request, http.getSession());
-            return ResponseEntity.accepted().body(java.util.Map.of("verifySignup", true));
-        }
-        authService.signup(request);
-        return ResponseEntity.status(HttpStatus.CREATED).build();
+        if (!signupEnabled) throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Registration is closed");
+        challenges.signup(request,http.getSession());
+        return ResponseEntity.accepted().body(java.util.Map.of("verifySignup",true));
     }
 
     @PostMapping("/signup/verify")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void verifySignup(@Valid @RequestBody AuthDtos.Code request, HttpServletRequest http) {
-        invite.finish(http.getSession(), request.code());
+    public void verifySignup(@Valid @RequestBody AuthDtos.Code request,HttpServletRequest http) {
+        if (!signupEnabled) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        challenges.confirm(http.getSession(),request.code());
+    }
+
+    @PostMapping("/forgot")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void forgot(@Valid @RequestBody AuthDtos.Forgot request,HttpServletRequest http) {
+        challenges.forgot(request.email(),http.getSession());
+    }
+
+    @PostMapping("/reset")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void reset(@Valid @RequestBody AuthDtos.Reset request,HttpServletRequest http) {
+        challenges.reset(http.getSession(),request);
+        http.getSession().invalidate();
+    }
+
+    @PostMapping("/{purpose:login|signup|forgot}/resend")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void resend(@PathVariable String purpose,HttpServletRequest http) {
+        var session=http.getSession();
+        switch(purpose) {
+            case "login" -> otp.resend(session);
+            case "signup" -> {
+                if(!signupEnabled) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+                challenges.resendSignup(session);
+            }
+            default -> challenges.resendForgot(session);
+        }
     }
 }

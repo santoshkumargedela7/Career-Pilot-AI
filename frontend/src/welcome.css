@@ -27,3 +27,9 @@
 .welcome .intro>p{font-size:16px}
 .welcome footer{gap:16px}
 }
+
+.secret-field{display:flex;align-items:center;gap:8px;margin-top:7px}
+.secret-field input{min-width:0;flex:1}
+.secret-field button{color:#5834b5;font-size:13px;min-width:42px}
+.auth-card button:disabled{opacity:.65;cursor:default}
+.auth-card small{font-weight:400;line-height:1.5}
