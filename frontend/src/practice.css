@@ -26,3 +26,10 @@
 .trend-bars i{display:block;margin-top:6px;border-radius:6px 6px 0 0;background:#7550d8}
 .practice pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:14px;background:#f6f4ff;border-radius:12px}
 .practice section{min-width:0}
+
+.practice .quiz-option{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--line);border-radius:12px;cursor:pointer;font-weight:500;overflow-wrap:anywhere}
+.practice .quiz-option input{width:18px;height:18px;flex:none;accent-color:#6941d7}
+.practice .quiz-option:has(:checked){background:#f6f4ff;border-color:#6941d7}
+.practice legend{font-weight:700;padding:12px 0}
+.practice [role=timer]{color:#5836bb;font-variant-numeric:tabular-nums}
+.practice h1,.practice summary,.practice .pr-item{overflow-wrap:anywhere}

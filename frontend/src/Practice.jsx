@@ -1,3 +1,4 @@
+import { Planner, Quiz, Revision, Timer } from "./Coach";
 import { Jobs, Voice, Trends, Coding } from "./CareerTools";
 import React, { useState } from "react";
 import { api } from "./api";
@@ -23,7 +24,14 @@ function download(session) {
   setTimeout(()=>URL.revokeObjectURL(link.href),1000);
 }
 
-export function Practice() {
+export function Practice({username}) {
+  const [company,setCompany]=useState(""),[scenario,setScenario]=useState("");
+  const [seconds,setSeconds]=useState(0),[clock,setClock]=useState(0);
+  function choose(topic,level){
+    setCompany("");setScenario("");
+    setSetup(s=>({...s,topic,level:level||s.level}));
+    setMode("mock");window.scrollTo(0,0);
+  }
   const [mode,setMode]=useState("mock"), [session,setSession]=useState(null);
   const [page,setPage]=useState(0), [revision,refresh]=useState(0);
   const docs=useLoad("/documents/all?page="+page,0);
@@ -31,6 +39,7 @@ export function Practice() {
   const [setup,setSetup]=useState({role:"Senior Java Developer",topic:"Spring Boot",level:"Intermediate",total:3,documentId:null});
   const [answer,setAnswer]=useState(""), [job,setJob]=useState(""), [match,setMatch]=useState(null);
   const [busy,wait]=useState(false), [error,fail]=useState("");
+  const topic=[setup.topic.trim(),company.trim()&&"Simulate "+company.trim(),scenario].filter(Boolean).join(" · ");
   const turns=session?.turns||[];
   const finished=history.value?.filter(h=>h.revision===Number(h.total))||[];
   function change(key,value) {
@@ -44,15 +53,22 @@ export function Practice() {
     catch(e) { fail(e.message); }
     finally { wait(false); }
   }
-  function show(data) {
+  function show(data,time=0) {
+    setClock(time);
     setSession(data); setAnswer(""); fail(""); refresh(x=>x+1);
     window.scrollTo(0,0);
   }
+  function evaluate(value){
+    run(async()=>show(await api("/practice/"+session.id+"/answer",{answer:value,revision:turns.length}),clock));
+  }
   function submit(e) {
     e.preventDefault();
+    if(session) return evaluate(answer);
     run(async()=>{
-      if(session) show(await api("/practice/"+session.id+"/answer",{answer,revision:turns.length}));
-      else if(mode==="mock") show(await api("/practice/start",setup));
+      if(mode==="mock") {
+        if(!setup.topic.trim()||topic.length>120) throw new Error("Enter a topic and keep the combined topic, company and scenario within 120 characters.");
+        show(await api("/practice/start",{...setup,topic}),seconds);
+      }
       else setMatch(await api("/practice/match",{documentId:setup.documentId,job}));
     });
   }
@@ -65,11 +81,11 @@ export function Practice() {
     {busy && <p role="status">Working on your request…</p>}
     {!session ? <>
       <div className="pr-row">
-        {["mock","match","jobs","trends","code"].map(key=><button key={key} disabled={busy} aria-pressed={mode===key}
+        {["mock","plan","revision","quiz","match","jobs","trends","code"].map(key=><button key={key} disabled={busy} aria-pressed={mode===key}
           className={mode===key?"primary":"secondary"} onClick={()=>{setMode(key);fail("");}}>
-          {{mock:"Mock interview",match:"Résumé vs job",jobs:"Jobs",trends:"Progress",code:"Java 8"}[key]}</button>)}
+          {{mock:"Mock interview",plan:"Study plan",revision:"Revision",quiz:"Quiz",match:"Résumé vs job",jobs:"Jobs",trends:"Progress",code:"Java 8"}[key]}</button>)}
       </div>
-      {mode==="jobs"?<Jobs/>:mode==="trends"?<Trends finished={finished}/>:mode==="code"?<Coding/>:
+      {mode==="plan"?<Planner username={username} finished={finished} choose={choose}/>:mode==="revision"?<Revision busy={busy} retry={q=>run(async()=>show(await api("/practice/"+q.id+"/retry/"+q.idx,{})))}/>:mode==="quiz"?<Quiz/>:mode==="jobs"?<Jobs/>:mode==="trends"?<Trends finished={finished}/>:mode==="code"?<Coding/>:
       <form className="card" onSubmit={submit}>
         <fieldset disabled={busy}>
           {mode==="mock" ? <>
@@ -78,11 +94,23 @@ export function Practice() {
             <div className="pr-grid">
               <label>Target role<input required maxLength={100} value={setup.role} onChange={e=>change("role",e.target.value)}/></label>
               <label>Interview topic<input required maxLength={120} value={setup.topic} onChange={e=>change("topic",e.target.value)}/></label>
+              <label>Company (optional)<input list="companies" maxLength={45} placeholder="Choose or enter a company" value={company} onChange={e=>setCompany(e.target.value)}/></label>
+              <datalist id="companies">{["TCS","Infosys","Accenture","JPMorgan Chase","Standard Chartered"].map(c=><option key={c} value={c}/>)}</datalist>
+              <label>Scenario<select value={scenario} onChange={e=>setScenario(e.target.value)}>
+                <option value="">General interview</option>
+                {["Production latency spike","Banking: duplicate payment","Kafka consumer lag","Database pool exhaustion","Failed release rollback","Intermittent API timeouts"].map(x=><option key={x}>{x}</option>)}
+              </select></label>
+              <label>Time per question<select value={seconds} onChange={e=>setSeconds(Number(e.target.value))}>
+                <option value="0">Untimed</option>
+                {[30,60,120,180,300].map(x=><option value={x} key={x}>{x} seconds</option>)}
+              </select></label>
               <label>Difficulty<select value={setup.level} onChange={e=>change("level",e.target.value)}>
                 {["Foundation","Intermediate","Advanced"].map(x=><option key={x}>{x}</option>)}</select></label>
               <label>Questions<select value={setup.total} onChange={e=>change("total",Number(e.target.value))}>
                 {[1,3,5,10].map(x=><option key={x}>{x}</option>)}</select></label>
             </div>
+            <small>Company questions are simulations. Combined topic length {topic.length}/120.</small>
+            {!!seconds && <small>Keep this page open. At zero your current answer is submitted, or recorded as unanswered if blank. Reopening from history is untimed.</small>}
           </> : <label>Job description<textarea required minLength={40} maxLength={8000} rows={8}
               placeholder="Paste the responsibilities and required skills (at least 40 characters)"
               value={job} onChange={e=>{setJob(e.target.value);setMatch(null);}}/></label>}
@@ -127,6 +155,7 @@ export function Practice() {
         <h2>{session.question?"Question "+(turns.length+1)+" of "+session.setup.total:"Interview complete"}</h2>
         <progress value={turns.length} max={session.setup.total}/>
         {session.question && <form onSubmit={submit}>
+          {!!clock && <Timer key={session.id+":"+turns.length} seconds={clock} busy={busy} expire={()=>evaluate(answer.trim()?answer:"Time expired without an answer.")}/>}
           <p>{session.question}</p>
           <Voice key={turns.length} question={session.question} disabled={busy}
             append={text=>setAnswer(old=>(old+" "+text).trim().slice(0,3500))}/>
