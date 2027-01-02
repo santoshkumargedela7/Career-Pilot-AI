@@ -28,8 +28,17 @@ export function AuthPage({ signup }) {
         if (!reply.otpRequired) throw new Error("Verification could not start.");
         setValues({});
         setMode("verify");
-      } else if (mode === "signup") {
-        await api("/auth/signup", values);
+      } else {
+        if (mode === "signup") {
+          const result = await api("/auth/signup", values);
+          if (result.verifySignup) {
+            setValues({});
+            setMode("confirm");
+            return;
+          }
+        } else {
+          await api("/auth/signup/verify", { code: values.code });
+        }
         setMode("login");
         setValues({});
         setMessage(
@@ -47,6 +56,7 @@ export function AuthPage({ signup }) {
   const labels = {
     login: "Sign in",
     verify: "Verify code",
+    confirm: "Confirm email",
     signup: "Create account",
   };
   return (
@@ -58,11 +68,11 @@ export function AuthPage({ signup }) {
         </a>
         <h1>{labels[mode]}</h1>
         <p className="auth-subtitle">
-          {mode === "verify" ? "Enter the six-digit code sent to your account email. It expires in five minutes. To request a new code, return to sign in after 60 seconds." : mode === "signup"
+          {mode === "confirm" ? "Enter the code sent to your invited email within five minutes to create your account." : mode === "verify" ? "Enter the six-digit code sent to your account email. It expires in five minutes. To request a new code, return to sign in after 60 seconds." : mode === "signup"
             ? "Use 3–50 letters, digits, dots, underscores or hyphens for your username and a password of 12–72 characters (maximum 72 bytes)."
             : "Sign in to continue to your workspace."}
         </p>
-        {mode === "verify" && (
+        {(mode === "verify" || mode === "confirm") && (
           <label>
             Email code
             <input name="code" autoComplete="one-time-code" inputMode="numeric"

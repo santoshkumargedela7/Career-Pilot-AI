@@ -20,6 +20,7 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/api/v1/auth")
 public class AuthController {
+    @org.springframework.beans.factory.annotation.Autowired private com.careerpilot.service.SignupInvite invite;
     @org.springframework.beans.factory.annotation.Value("${careerpilot.signup:false}") private boolean signupEnabled;
     private final com.careerpilot.service.LoginOtp otp;
     private final AuthService authService;
@@ -68,10 +69,20 @@ public class AuthController {
     }
 
     @PostMapping("/signup")
-    @ResponseStatus(HttpStatus.CREATED)
-    public void signup(@Valid @RequestBody AuthDtos.SignupRequest request) {
-        if (!signupEnabled) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Registration is closed");
+    public ResponseEntity<?> signup(@Valid @RequestBody AuthDtos.SignupRequest request, HttpServletRequest http) {
+        if (!signupEnabled && !invite.configured()) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Registration is closed");
         if(request.password().getBytes(java.nio.charset.StandardCharsets.UTF_8).length>72) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Password exceeds 72 bytes");
+        if (invite.configured()) {
+            invite.begin(request, http.getSession());
+            return ResponseEntity.accepted().body(java.util.Map.of("verifySignup", true));
+        }
         authService.signup(request);
+        return ResponseEntity.status(HttpStatus.CREATED).build();
+    }
+
+    @PostMapping("/signup/verify")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void verifySignup(@Valid @RequestBody AuthDtos.Code request, HttpServletRequest http) {
+        invite.finish(http.getSession(), request.code());
     }
 }
