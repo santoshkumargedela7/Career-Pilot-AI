@@ -15,19 +15,20 @@ import static org.mockito.Mockito.when;
 
 class AuthServiceTest {
     @Test
-    void signupCreatesEnabledAccountWithoutEmailVerification() {
+    void signupStoresNormalizedLoginAddress() {
         AccountRepository accounts = mock(AccountRepository.class);
         PasswordEncoder encoder = mock(PasswordEncoder.class);
         when(accounts.existsByUsernameIgnoreCase("newuser")).thenReturn(false);
         when(encoder.encode("secret1")).thenReturn("encoded-password");
 
         new AuthService(accounts, encoder).signup(
-                new AuthDtos.SignupRequest(" newuser ", "secret1"));
+                new AuthDtos.SignupRequest("NewUser@example.org", " newuser ", "secret1"));
 
         var account = org.mockito.ArgumentCaptor.forClass(AccountEntity.class);
         verify(accounts).save(account.capture());
         assertEquals("newuser", account.getValue().getUsername());
         assertEquals("encoded-password", account.getValue().getPasswordHash());
+        assertEquals("newuser@example.org", account.getValue().getEmail());
         assertTrue(account.getValue().isEnabled());
     }
 }

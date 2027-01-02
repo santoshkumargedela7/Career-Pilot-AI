@@ -1,5 +1,5 @@
 """Run against a disposable local CI database and server only."""
-import uuid
+import uuid, re, json, urllib.request
 from playwright.sync_api import sync_playwright, expect
 import subprocess
 
@@ -19,14 +19,31 @@ def request(ctx,path,method="GET",data=None,status=200):
 
 def login(browser,name,width,create=False):
     ctx=browser.new_context(viewport={"width":width,"height":820})
-    if create: request(ctx,"/auth/signup","POST",{"username":name,"password":password},201)
+    if create: request(ctx,"/auth/signup","POST",{"username":name,"password":password,"email":name+"@example.org"},201)
+    if not create:
+        # Simulate elapsed cooldown in the disposable test database.
+        subprocess.run(["psql","-h","127.0.0.1","-U","postgres","-d","careerpilot","-c",
+            "update login_otp set sent_at=now()-interval '61 seconds'"],check=True)
     page=ctx.new_page()
     page.goto(base)
     page.locator('[name=username]').fill(name)
     page.locator('[name=password]').fill(password)
     page.locator('button[type=submit]').click()
+    field=page.locator('[name=code]')
+    expect(field).to_be_visible(timeout=15000)
+    assert not request(ctx,"/session/status")["authenticated"]
+    with urllib.request.urlopen("http://127.0.0.1:8025/api/v1/message/latest") as response:
+        msg=json.load(response)
+    assert msg["To"][0]["Address"]==name+"@example.org"
+    code=re.search(r"code is ([0-9]{6})",msg["Text"]).group(1)
+    wrong="111111" if code!="111111" else "222222"
+    request(ctx,"/auth/login/verify","POST",{"code":wrong},400)
+    assert not request(ctx,"/session/status")["authenticated"]
+    field.fill(code)
+    page.locator('button[type=submit]').click()
     expect(page.get_by_label("Daily goal")).to_be_visible(timeout=15000)
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth+1")
+    request(ctx,"/auth/login/verify","POST",{"code":code},400)
     return ctx,page
 
 with sync_playwright() as pw:

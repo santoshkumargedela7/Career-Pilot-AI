@@ -27,3 +27,10 @@ CREATE TABLE IF NOT EXISTS study_state (
 );
 ALTER TABLE interview_history ADD COLUMN IF NOT EXISTS request_id uuid;
 CREATE UNIQUE INDEX IF NOT EXISTS cp_request ON interview_history(account_id,request_id);
+
+CREATE TABLE IF NOT EXISTS login_otp (
+ account_id bigint PRIMARY KEY REFERENCES careerpilot_accounts(id) ON DELETE CASCADE,
+ challenge uuid UNIQUE NOT NULL, digest text NOT NULL, email varchar(254) NOT NULL,
+ sent_at timestamptz NOT NULL, attempts integer NOT NULL DEFAULT 0,
+ window_start timestamptz NOT NULL, sends integer NOT NULL
+);

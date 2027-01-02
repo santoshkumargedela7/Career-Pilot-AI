@@ -21,11 +21,13 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api/v1/auth")
 public class AuthController {
     @org.springframework.beans.factory.annotation.Value("${careerpilot.signup:false}") private boolean signupEnabled;
+    private final com.careerpilot.service.LoginOtp otp;
     private final AuthService authService;
     private final AuthenticationManager authenticationManager;
     private final SecurityContextLogoutHandler logoutHandler = new SecurityContextLogoutHandler();
 
-    public AuthController(AuthService authService, AuthenticationManager authenticationManager) {
+    public AuthController(AuthService authService, AuthenticationManager authenticationManager, com.careerpilot.service.LoginOtp otp) {
+        this.otp = otp;
         this.authService = authService;
         this.authenticationManager = authenticationManager;
     }
@@ -40,6 +42,15 @@ public class AuthController {
         } catch (BadCredentialsException | org.springframework.security.core.userdetails.UsernameNotFoundException error) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid username or password");
         }
+        httpRequest.getSession();
+        httpRequest.changeSessionId();
+        otp.begin(authentication, httpRequest.getSession());
+        return ResponseEntity.accepted().body(java.util.Map.of("otpRequired", true));
+    }
+
+    @PostMapping("/login/verify")
+    public ResponseEntity<?> verify(@Valid @RequestBody AuthDtos.Code request, HttpServletRequest httpRequest) {
+        Authentication authentication = otp.verify(httpRequest.getSession(), request.code());
         SecurityContext context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(authentication);
         SecurityContextHolder.setContext(context);
