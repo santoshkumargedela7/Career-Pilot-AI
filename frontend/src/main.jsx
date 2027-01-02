@@ -1,6 +1,8 @@
+import { Practice } from "./Practice";
 import React, { useState, useEffect } from "react";
 import {
   LayoutDashboard,
+  Target,
   Library,
   Bookmark,
   Files,
@@ -31,6 +33,7 @@ const paths = {
   saved: ["Bookmarks", Bookmark],
   documents: ["Documents", Files],
   agent: ["AI assistant", MessageSquareText],
+  practice: ["Practice lab", Target],
 };
 function App({ username }) {
   const [route, setRoute] = useState(location.hash.slice(1) || "home"),
@@ -140,6 +143,8 @@ function App({ username }) {
             <LibraryPage {...{ version, create }} />
           ) : page === "documents" ? (
             <Documents />
+          ) : page === "practice" ? (
+            <Practice />
           ) : page === "agent" ? (
             <Chat />
           ) : page === "session" || page === "saved" ? (

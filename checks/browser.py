@@ -91,6 +91,32 @@ with sync_playwright() as pw:
     request(b,"/documents/"+doc,"DELETE",status=404)
     request(b,"/rag/ask","POST",{"documentId":doc,"question":"Which skills?","topK":3},404)
     assert len(request(a,"/documents/"+doc+"/chunks"))==1
+    request(b,"/practice/match","POST",{"documentId":doc,"job":"Backend development using Java and Spring Boot"},404)
+    request(a,"/practice/start","POST",{"role":"Java","topic":"Streams","level":"Advanced","total":0},400)
+    sid=str(uuid.uuid4())
+    sample=dict(id=sid,setup=dict(role="Java",topic="Transactions",level="Advanced",total=1,documentId=None),
+        question="",turns=[dict(question="Explain rollback",answer="Runtime exceptions",review=dict(
+        accuracy=9,depth=6,clarity=9,strength="Correct default",improvement="Discuss proxies",example="Example",nextQuestion=""))])
+    sql=f"insert into mock_interviews(id,account_id,revision,payload) select '{sid}',id,1,'{json.dumps(sample)}'::jsonb from careerpilot_accounts where username='{owner}'"
+    subprocess.run(["psql","-h","127.0.0.1","-U","postgres","-d","careerpilot","-v","ON_ERROR_STOP=1","-c",sql],check=True)
+    assert request(b,"/practice")==[]
+    request(b,"/practice/"+sid,status=404)
+    request(b,"/practice/"+sid,"DELETE",status=204)
+    assert request(a,"/practice")[0]["score"]==8
+    request(a,"/practice/"+sid+"/answer","POST",{"answer":"retry","revision":0},409)
+    for screen in [desktop,mobile]:
+        screen.goto(base+"/#practice")
+        expect(screen.get_by_role("button",name="Start interview")).to_be_visible()
+        screen.get_by_role("button",name="Résumé vs job").click()
+        expect(screen.get_by_label("Job description")).to_be_visible()
+        screen.get_by_role("button",name=re.compile("Transactions")).click()
+        expect(screen.get_by_text("Interview complete")).to_be_visible()
+        assert screen.evaluate("document.documentElement.scrollWidth <= innerWidth+1")
+        with screen.expect_download() as result:
+            screen.get_by_role("button",name="Download report").click()
+        assert "Discuss proxies" in result.value.path().read_text()
+    request(a,"/practice/"+sid,"DELETE",status=204)
+    assert request(a,"/practice")==[]
     request(b,"/auth/logout","POST",{})
     request(b,"/study",status=401)
     browser.close()

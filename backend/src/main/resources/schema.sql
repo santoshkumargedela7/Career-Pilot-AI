@@ -34,3 +34,9 @@ CREATE TABLE IF NOT EXISTS login_otp (
  sent_at timestamptz NOT NULL, attempts integer NOT NULL DEFAULT 0,
  window_start timestamptz NOT NULL, sends integer NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS mock_interviews (
+ id uuid PRIMARY KEY, account_id bigint NOT NULL REFERENCES careerpilot_accounts(id) ON DELETE CASCADE,
+ updated_at timestamptz NOT NULL DEFAULT now(), revision int NOT NULL DEFAULT 0, payload jsonb NOT NULL
+);
+CREATE INDEX IF NOT EXISTS mock_owner ON mock_interviews(account_id,updated_at DESC);

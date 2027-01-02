@@ -36,7 +36,7 @@ public class RequestGuard implements WebMvcConfigurer, HandlerInterceptor {
             return false;
         }
         boolean auth=path.endsWith("/login") || path.endsWith("/signup");
-        boolean ai=path.matches(".*/(generate|preview|question|ask|chat|upload|extract|chunks)$");
+        boolean ai=path.matches(".*/(generate|preview|question|ask|chat|upload|extract|chunks|start|answer|match)$");
         if(!auth && !ai) return true;
         String who=auth || principal==null ? req.getRemoteAddr() : principal.getName();
         int max=auth ? 8 : path.endsWith("/upload") ? 5 : path.endsWith("/generate") ? 10 : 30;
