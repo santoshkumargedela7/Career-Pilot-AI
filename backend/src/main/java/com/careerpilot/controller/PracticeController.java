@@ -81,11 +81,43 @@ public class PracticeController {
         long owner=user.id();
         var q=ask("""
             Ask one realistic, role-specific interview question on the requested topic at the requested level.
-            Use a concrete project from the supplied résumé if present. No hints or answer.
+            Honor the selected company context and incident type in the topic. Simulate plausible situations without claiming insider knowledge or quoting actual company questions. Use a concrete project from the supplied résumé if present. No hints or answer.
             """,Map.of("role",input.role(),"topic",input.topic(),"level",input.level(),
                         "resume",resume(input.documentId())),Question.class);
         if(blank(q.question())) throw invalid();
-        var session=new Session(UUID.randomUUID(),input,q.question(),List.of());
+        return saveQuestion(owner,input,q.question());
+    }
+
+    // Consider only the latest attempt at each question, including retries.
+    @GetMapping("/revision")
+    public List<Map<String,Object>> revisionQueue() {
+        return db.queryForList("""
+            WITH latest AS (
+              SELECT DISTINCT ON (turn->>'question') m.id, m.updated_at, n-1 AS idx,
+                payload->'setup'->>'topic' AS topic, turn->>'question' AS question,
+                (turn->'review'->>'accuracy')::int AS accuracy
+              FROM mock_interviews m
+              CROSS JOIN LATERAL jsonb_array_elements(payload->'turns') WITH ORDINALITY t(turn,n)
+              WHERE m.account_id=?
+              ORDER BY turn->>'question', m.updated_at DESC, n DESC
+            )
+            SELECT id,idx,topic,question,accuracy FROM latest
+            WHERE accuracy < 7 ORDER BY accuracy,updated_at DESC LIMIT 50
+            """,user.id());
+    }
+
+    @PostMapping("/{id}/retry/{index}")
+    public Session retry(@PathVariable UUID id, @PathVariable int index) {
+        var source=read(id);
+        if(index<0 || index>=source.turns().size())
+            throw new ResponseStatusException(NOT_FOUND,"Question not found");
+        var setup=source.setup();
+        return saveQuestion(user.id(),new Setup(setup.role(),setup.topic(),setup.level(),1,null),
+            source.turns().get(index).question());
+    }
+
+    private Session saveQuestion(long owner,Setup input,String question) {
+        var session=new Session(UUID.randomUUID(),input,question,List.of());
         db.update("INSERT INTO mock_interviews(id,account_id,payload) VALUES(?,?,?::jsonb)",
                   session.id(),owner,json.writeValueAsString(session));
         return session;

@@ -144,7 +144,7 @@ function App({ username }) {
           ) : page === "documents" ? (
             <Documents />
           ) : page === "practice" ? (
-            <Practice />
+            <Practice username={username} />
           ) : page === "agent" ? (
             <Chat />
           ) : page === "session" || page === "saved" ? (

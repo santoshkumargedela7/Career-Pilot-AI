@@ -125,7 +125,7 @@ with sync_playwright() as pw:
     sid=str(uuid.uuid4())
     sample=dict(id=sid,setup=dict(role="Java",topic="Transactions",level="Advanced",total=1,documentId=None),
         question="",turns=[dict(question="Explain rollback",answer="Runtime exceptions",review=dict(
-        accuracy=9,depth=6,clarity=9,strength="Correct default",improvement="Discuss proxies",example="Example",nextQuestion=""))])
+        accuracy=6,depth=9,clarity=9,strength="Correct default",improvement="Discuss proxies",example="Example",nextQuestion=""))])
     sql=f"insert into mock_interviews(id,account_id,revision,payload) select '{sid}',id,1,'{json.dumps(sample)}'::jsonb from careerpilot_accounts where username='{owner}'"
     subprocess.run(["psql","-h","127.0.0.1","-U","postgres","-d","careerpilot","-v","ON_ERROR_STOP=1","-c",sql],check=True)
     assert request(b,"/practice")==[]
@@ -133,6 +133,12 @@ with sync_playwright() as pw:
     request(b,"/practice/"+sid,"DELETE",status=204)
     assert request(a,"/practice")[0]["score"]==8
     request(a,"/practice/"+sid+"/answer","POST",{"answer":"retry","revision":0},409)
+    assert request(b,"/practice/revision")==[]
+    assert request(a,"/practice/revision")[0]["accuracy"]==6
+    request(b,"/practice/"+sid+"/retry/0","POST",{},404)
+    retry=request(a,"/practice/"+sid+"/retry/0","POST",{})
+    assert retry["question"]=="Explain rollback" and retry["turns"]==[]
+    request(a,"/practice/"+retry["id"],"DELETE",status=204)
     for screen in [desktop,mobile]:
         screen.goto(base+"/#practice")
         expect(screen.get_by_role("button",name="Start interview")).to_be_visible()
@@ -145,6 +151,16 @@ with sync_playwright() as pw:
             screen.get_by_role("button",name="Download report").click()
         assert "Discuss proxies" in result.value.path().read_text()
     desktop.get_by_role("button",name="Back to practice").click()
+    desktop.get_by_role("button",name="Study plan",exact=True).click()
+    desktop.get_by_role("button",name="Build my plan").click()
+    expect(desktop.get_by_text(re.compile("Today · Core Java"))).to_be_visible()
+    desktop.get_by_role("button",name="Revision",exact=True).click()
+    expect(desktop.get_by_role("button",name="Retry question")).to_be_visible()
+    desktop.get_by_role("button",name="Quiz",exact=True).click()
+    for i in range(3):
+        desktop.locator('input[name="q'+str(i)+'"]').first.check()
+    desktop.get_by_role("button",name="Check answers").click()
+    expect(desktop.get_by_text("Score · 1/3")).to_be_visible()
     desktop.get_by_role("button",name="Progress",exact=True).click()
     expect(desktop.get_by_text("Progress by topic")).to_be_visible()
     desktop.get_by_role("button",name="Java 8",exact=True).click()
