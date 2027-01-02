@@ -1,7 +1,7 @@
 name: CareerPilot release checks
 on:
   push:
-    branches: [main, feature/gmail-login-otp]
+    branches: [main, feature/gmail-login-otp, feature/render-gmail-api]
   pull_request:
   workflow_dispatch:
 permissions:
