@@ -28,6 +28,7 @@ public class AuthService {
 
         AccountEntity pending = new AccountEntity();
         pending.setUsername(username);
+        pending.setEmail(request.email().trim().toLowerCase(java.util.Locale.ROOT));
         pending.setPasswordHash(passwordEncoder.encode(request.password()));
         pending.setEnabled(true);
         accounts.save(pending);

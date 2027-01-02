@@ -20,13 +20,16 @@ export function AuthPage({ signup }) {
     setMessage("");
     setSuccess(false);
     try {
-      await api("/auth/" + mode, {
-        username: values.username,
-        password: values.password,
-      });
-      if (mode === "login") {
+      if (mode === "verify") {
+        await api("/auth/login/verify", { code: values.code });
         location.replace("/?signed-in");
+      } else if (mode === "login") {
+        const reply = await api("/auth/login", { username: values.username, password: values.password });
+        if (!reply.otpRequired) throw new Error("Verification could not start.");
+        setValues({});
+        setMode("verify");
       } else if (mode === "signup") {
+        await api("/auth/signup", values);
         setMode("login");
         setValues({});
         setMessage(
@@ -43,6 +46,7 @@ export function AuthPage({ signup }) {
 
   const labels = {
     login: "Sign in",
+    verify: "Verify code",
     signup: "Create account",
   };
   return (
@@ -54,10 +58,17 @@ export function AuthPage({ signup }) {
         </a>
         <h1>{labels[mode]}</h1>
         <p className="auth-subtitle">
-          {mode === "signup"
+          {mode === "verify" ? "Enter the six-digit code sent to your account email. It expires in five minutes. To request a new code, return to sign in after 60 seconds." : mode === "signup"
             ? "Use 3–50 letters, digits, dots, underscores or hyphens for your username and a password of 12–72 characters (maximum 72 bytes)."
             : "Sign in to continue to your workspace."}
         </p>
+        {mode === "verify" && (
+          <label>
+            Email code
+            <input name="code" autoComplete="one-time-code" inputMode="numeric"
+              pattern="[0-9]{6}" maxLength={6} required onChange={update} />
+          </label>
+        )}
         {mode === "login" && (
           <>
             <label>
@@ -83,6 +94,11 @@ export function AuthPage({ signup }) {
         )}
         {mode === "signup" && (
           <>
+            <label>
+              Email for sign-in codes
+              <input name="email" type="email" autoComplete="email" maxLength={254}
+                required onChange={update} />
+            </label>
             <label>
               Username
               <input
@@ -125,6 +141,7 @@ export function AuthPage({ signup }) {
               type="button"
               className="link"
               onClick={() => {
+                setValues({});
                 setMode("signup");
                 setMessage("");
               }}
@@ -136,8 +153,9 @@ export function AuthPage({ signup }) {
         {mode !== "login" && (
           <button
             type="button"
-            className="link auth-back"
+            className="link auth-back" disabled={busy}
             onClick={() => {
+              setValues({});
               setMode("login");
               setMessage("");
             }}

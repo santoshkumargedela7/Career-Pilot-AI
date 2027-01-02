@@ -1,7 +1,7 @@
 name: CareerPilot release checks
 on:
   push:
-    branches: [main]
+    branches: [main, feature/gmail-login-otp]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -14,6 +14,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 35
     services:
+      mailpit:
+        image: axllent/mailpit:latest
+        ports: ['1025:1025','8025:8025']
       postgres:
         image: postgres:17
         ports: ['5432:5432']
@@ -40,7 +43,8 @@ jobs:
       - run: docker build -t careerpilot:check .
       - name: Start disposable web app
         run: |
-          docker run --network host -d --name testapp -e SPRING_PROFILES_ACTIVE=local -e DB_URL -e DB_USER -e DB_PASSWORD -e GEMINI_API_KEY careerpilot:check
+          export SPRING_APPLICATION_JSON='{"spring.mail.host":"127.0.0.1","spring.mail.port":1025,"spring.mail.username":"ci@example.org","spring.mail.properties.mail.smtp.auth":"false","spring.mail.properties.mail.smtp.starttls.enable":"false","spring.mail.properties.mail.smtp.starttls.required":"false"}'
+          docker run -e SPRING_APPLICATION_JSON --network host -d --name testapp -e SPRING_PROFILES_ACTIVE=local -e DB_URL -e DB_USER -e DB_PASSWORD -e GEMINI_API_KEY careerpilot:check
           curl --retry 25 --retry-all-errors --retry-delay 3 -fsS http://127.0.0.1:8080/actuator/health
       - name: Test phone, laptop and desktop
         run: |
