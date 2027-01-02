@@ -1,0 +1,19 @@
+.practice,.practice fieldset,.practice form,.practice label{display:grid;min-width:0;gap:16px}
+.practice{max-width:920px;margin:auto;line-height:1.6}
+.practice fieldset{border:none;padding:0;margin:0}
+.practice label{gap:6px;font-weight:650}
+.practice p{margin:10px 0;white-space:pre-wrap;color:#535470}
+.practice small{color:#595a72}
+.practice input,.practice textarea,.practice select{font:inherit;font-weight:400;width:100%;min-width:0;border:1px solid #d9d7ec;border-radius:10px;padding:11px;background:white;color:inherit}
+.practice textarea{resize:vertical}
+.practice button{width:fit-content;max-width:100%;white-space:normal;text-align:left}
+.practice button:disabled{opacity:.55;cursor:wait}
+.pr-row,.pr-item{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.pr-row h2,.pr-row h1,.pr-item .link{margin-right:auto}
+.pr-item{border-top:1px solid var(--line);padding:14px 0}
+.pr-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.practice progress{width:100%;accent-color:#6941d7;height:12px;margin:12px 0}
+.pr-meter{display:grid;grid-template-columns:78px 1fr 40px;gap:12px;align-items:center;text-transform:capitalize}
+.practice details{margin-top:12px}
+.practice summary,.practice a{color:#5934c5}
+@media(max-width:640px){.pr-grid{grid-template-columns:1fr}.practice{font-size:16px}.practice .pr-row{gap:9px}}
