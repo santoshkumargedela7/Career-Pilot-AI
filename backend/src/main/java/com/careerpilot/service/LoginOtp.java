@@ -61,6 +61,13 @@ public class LoginOtp {
         session.setAttribute(KEY, pending);
     }
 
+    public void resend(HttpSession session) {
+        if (!(session.getAttribute(KEY) instanceof Pending p)) throw invalid();
+        var account=accounts.findByUsernameIgnoreCase(p.authentication().getName()).orElseThrow(this::invalid);
+        if (!account.getPasswordHash().equals(p.passwordHash())) throw invalid();
+        begin(p.authentication(),session);
+    }
+
     public Authentication verify(HttpSession session, String code) {
         if (!(session.getAttribute(KEY) instanceof Pending pending)) throw invalid();
         // Return normally on bad codes so the attempt counter commits.
@@ -79,6 +86,7 @@ public class LoginOtp {
         }));
         if (!accepted) throw invalid();
         session.removeAttribute(KEY);
+        session.setAttribute("signedPasswordHash",pending.passwordHash());
         return pending.authentication();
     }
 

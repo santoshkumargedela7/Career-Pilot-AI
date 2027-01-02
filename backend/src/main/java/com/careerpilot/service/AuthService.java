@@ -26,12 +26,13 @@ public class AuthService {
 
     public AccountEntity prepare(AuthDtos.SignupRequest request) {
         String username = request.username().trim();
-        if (accounts.existsByUsernameIgnoreCase(username)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Username is already in use");
+        if (accounts.existsByUsernameIgnoreCase(username) || accounts.existsByEmailIgnoreCase(request.email().trim())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Username or email unavailable. Try signing in or recovering your password.");
         }
 
         AccountEntity pending = new AccountEntity();
         pending.setUsername(username);
+        pending.setFullName(request.name().trim());
         pending.setEmail(request.email().trim().toLowerCase(java.util.Locale.ROOT));
         pending.setPasswordHash(passwordEncoder.encode(request.password()));
         pending.setEnabled(true);

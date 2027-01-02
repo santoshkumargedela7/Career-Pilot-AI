@@ -22,7 +22,7 @@ class AuthServiceTest {
         when(encoder.encode("secret1")).thenReturn("encoded-password");
 
         new AuthService(accounts, encoder).signup(
-                new AuthDtos.SignupRequest("NewUser@example.org", " newuser ", "secret1"));
+                new AuthDtos.SignupRequest("Test User","secret1","NewUser@example.org", " newuser ", "secret1"));
 
         var account = org.mockito.ArgumentCaptor.forClass(AccountEntity.class);
         verify(accounts).save(account.capture());

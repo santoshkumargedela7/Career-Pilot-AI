@@ -1,7 +1,7 @@
-name: CareerPilot release checks
+name: CareerPilot • Build → CI + Docker → Render
 on:
   push:
-    branches: [main, feature/gmail-login-otp, feature/render-gmail-api]
+    branches: [main]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -10,7 +10,32 @@ concurrency:
   group: careerpilot-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  build:
+    name: 1 · Build React and Java
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+      - name: Build frontend
+        working-directory: frontend
+        run: npm ci --no-audit --no-fund && npm run build
+      - name: Compile backend
+        run: mvn -B -ntp -f backend/pom.xml clean compile
+
   verify:
+    name: 2 · CI and Docker image
+    needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 35
     services:
@@ -39,8 +64,13 @@ jobs:
           java-version: '21'
           cache: maven
           cache-dependency-path: backend/pom.xml
-      - run: mvn -B -f backend/pom.xml clean verify
-      - run: docker build -t careerpilot:check .
+      - name: Test Java and PostgreSQL
+        run: mvn -B -ntp -f backend/pom.xml clean verify
+      - name: Test frontend
+        working-directory: frontend
+        run: node --test *.test.js
+      - name: Generate Docker image
+        run: docker build --label "org.opencontainers.image.revision=$GITHUB_SHA" -t "careerpilot:$GITHUB_SHA" -t careerpilot:check .
       - name: Start disposable web app
         run: |
           export SPRING_APPLICATION_JSON='{"spring.mail.host":"127.0.0.1","spring.mail.port":1025,"spring.mail.username":"ci@example.org","spring.mail.properties.mail.smtp.auth":"false","spring.mail.properties.mail.smtp.starttls.enable":"false","spring.mail.properties.mail.smtp.starttls.required":"false"}'
@@ -53,3 +83,10 @@ jobs:
           python checks/browser.py
       - if: failure()
         run: docker logs testapp || true
+
+      - name: Render handoff
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          echo "### 3 · CD on Render" >> "$GITHUB_STEP_SUMMARY"
+          echo "Render waits for all checks on $GITHUB_SHA, then builds the same commit. [Track deployment](https://dashboard.render.com/web/srv-dcnoc6cipgvc73d70gng)." >> "$GITHUB_STEP_SUMMARY"
+# Stage 3 runs on Render (autoDeployTrigger: checksPass). A second hook here would double-deploy.
